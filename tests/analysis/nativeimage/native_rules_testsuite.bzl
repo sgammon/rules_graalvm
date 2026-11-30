@@ -437,6 +437,28 @@ def _test_without_apple_support(name):
 def _test_without_apple_support_impl(env, target):
     env.expect.that_target(target).action_named("NativeImage").contains_at_least_args(["-H:Class=Main"])
 
+def _test_cc_toolchain_flags(name):
+    java_library(name = name + "_java", srcs = ["Main.java"])
+    native_image_layer(
+        name = name + "_layer",
+        deps = [":" + name + "_java"],
+        cc_toolchain_flags = True,
+        tags = _HELPER_TAGS,
+    )
+    analysis_test(
+        name = name,
+        impl = _test_cc_toolchain_flags_impl,
+        target = name + "_layer",
+        attr_values = _ANALYSIS_TEST_ATTRS | {"target_compatible_with": select({
+            "@platforms//os:windows": ["@platforms//:incompatible"],
+            "//conditions:default": [],
+        })},
+    )
+
+def _test_cc_toolchain_flags_impl(env, target):
+    action = env.expect.that_target(target).action_named("NativeImageLayer")
+    action.argv().contains_predicate(matching.str_matches("--native-compiler-path=*_native_compiler.sh"))
+
 ## Exports.
 def rules_graalvm_nativeimage_testsuite(name):
     test_suite(
@@ -451,6 +473,7 @@ def rules_graalvm_nativeimage_testsuite(name):
             _test_native_image_layer_with_directives,
             _test_native_image_consumes_layer,
             _test_layer_chain,
+            _test_cc_toolchain_flags,
             _test_optimization_mode_none,
             _test_optimization_mode_size,
             _test_optimization_mode_level_3,

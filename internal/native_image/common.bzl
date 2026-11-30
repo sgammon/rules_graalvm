@@ -137,6 +137,7 @@ _NATIVE_IMAGE_ATTRS = {
     "check_toolchains": attr.bool(
         default = True,
     ),
+    "cc_toolchain_flags": attr.bool(doc = "Pass the resolved Unix C toolchain flags to the native compiler."),
     "c_compiler_option": attr.string_list(
         mandatory = False,
     ),

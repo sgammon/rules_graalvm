@@ -11,6 +11,10 @@ ENTRY = "exe.Main"
 
 native_image_layer(
     name = "libbase",
+    cc_toolchain_flags = select({
+        "@platforms//os:linux": True,
+        "//conditions:default": False,
+    }),
     directives = ["package=base"],
     deps = ["//sample/base"],
 )
@@ -42,6 +46,10 @@ java_binary(
 
 native_image(
     name = "main",
+    cc_toolchain_flags = select({
+        "@platforms//os:linux": True,
+        "//conditions:default": False,
+    }),
     layers = [":imported_base"],
     main_class = ENTRY,
     deps = ["//sample/exe"],

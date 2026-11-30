@@ -8,6 +8,7 @@ load(
     "@bazel_skylib//lib:paths.bzl",
     "paths",
 )
+load("@bazel_skylib//lib:shell.bzl", "shell")
 load(
     "@bazel_tools//tools/build_defs/cc:action_names.bzl",
     "CPP_LINK_DYNAMIC_LIBRARY_ACTION_NAME",
@@ -23,6 +24,26 @@ load(
     "@rules_cc//cc/common:cc_common.bzl",
     "cc_common",
 )
+
+def _compiler_wrapper(ctx, compiler, flags):
+    wrapper = ctx.actions.declare_file(ctx.label.name + "_native_compiler.sh")
+    ctx.actions.write(wrapper, """#!/bin/sh
+set -eu
+case "$0" in
+  /*) self=$0 ;;
+  *) self=$PWD/$0 ;;
+esac
+root=${self%%/%s}
+# Native Image invokes this compiler from its temporary build directory. Keep its
+# relative object paths and expose the execroot paths used by the Bazel toolchain.
+for dir in external bazel-out; do
+  if [ -d "$root/$dir" ] && [ ! -e "$dir" ]; then
+    ln -s "$root/$dir" "$dir" 2>/dev/null || test -e "$dir"
+  fi
+done
+exec %s %s "$@"
+""" % (shell.quote(wrapper.path), shell.quote(compiler) if compiler.startswith("/") else '"$root"/' + shell.quote(compiler), " ".join([shell.quote(flag) for flag in flags])), is_executable = True)
+    return wrapper
 
 def resolve_cc_toolchain(ctx, transitive_inputs, *, is_windows):
     """Build a context struct for accessing the native C toolchain.
@@ -122,6 +143,20 @@ def resolve_cc_toolchain(ctx, transitive_inputs, *, is_windows):
 
     # seal paths with hack above
     env["PATH"] = ctx.configuration.host_path_separator.join(paths)
+
+    if getattr(ctx.attr, "cc_toolchain_flags", False):
+        if is_windows:
+            fail("cc_toolchain_flags requires a Unix C toolchain")
+        flags = []
+        for action, variables in [(C_COMPILE_ACTION_NAME, compile_variables), (CPP_LINK_EXECUTABLE_ACTION_NAME, link_variables)]:
+            flags.extend(cc_common.get_memory_inefficient_command_line(
+                feature_configuration = feature_configuration,
+                action_name = action,
+                variables = variables,
+            ))
+        wrapper = _compiler_wrapper(ctx, c_compiler_path, flags)
+        transitive_inputs.append(depset([wrapper]))
+        c_compiler_path = wrapper.path
 
     return struct(
         c_compiler_path = c_compiler_path,
