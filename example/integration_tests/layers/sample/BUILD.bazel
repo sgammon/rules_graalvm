@@ -42,7 +42,7 @@ java_binary(
 
 native_image(
     name = "main",
-    layers = [":libmiddle"],
+    layers = [":imported_base"],
     main_class = ENTRY,
     deps = ["//sample/exe"],
 )
@@ -78,6 +78,14 @@ native_image(
     name = "main_dyn",
     extra_args = ["-H:NativeLinkerOption=-Wl,--no-as-needed"],
     layers = [":libbase_dyn"],
+    main_class = ENTRY,
+    deps = ["//sample/exe"],
+)
+
+
+native_image(
+    name = "with_middle",
+    layers = [":libmiddle"],
     main_class = ENTRY,
     deps = ["//sample/exe"],
 )

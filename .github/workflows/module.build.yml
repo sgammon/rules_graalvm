@@ -396,7 +396,7 @@ jobs:
             labs: false
             skip: ${{ contains(inputs.runner, 'intel') }}
 
-          # Run a final executable built from a re-imported base archive and an intermediate layer.
+          # Build a base archive, import it and run a consumer with the extracted runtime library.
           - label: Native Image Layers
             target: "sample:main"
             action: run

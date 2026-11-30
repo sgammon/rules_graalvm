@@ -120,6 +120,13 @@ def _graal_layer_implementation(ctx):
     args = ctx.actions.args().use_param_file("@%s", use_always = False)
     args.add_joined("--module-path", modulepath, join_with = ";" if is_windows else ":")
 
+    if is_macos:
+        _experimental_args(
+            args,
+            ["-H:NativeLinkerOption=-Wl,-install_name,@rpath/" + layer_shared_lib.basename],
+            gvm_toolchain = gvm_toolchain,
+        )
+
     _assemble_layer_build_options(
         ctx,
         args,
