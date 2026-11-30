@@ -1,8 +1,8 @@
+load("@rules_cc//cc:defs.bzl", "cc_import")
 load(
     ":native_rules_testsuite.bzl",
     "testsuite",
 )
-load("@rules_cc//cc:defs.bzl", "cc_import")
 
 cc_import(
     name = "noncanonical_static_archive",

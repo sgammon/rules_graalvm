@@ -29,8 +29,8 @@ native_image_layer_import(
 
 native_image_layer(
     name = "libmiddle",
-    layers = [":imported_base"],
     directives = ["package=exe"],
+    layers = [":imported_base"],
     deps = ["//sample/exe"],
 )
 
@@ -81,7 +81,6 @@ native_image(
     main_class = ENTRY,
     deps = ["//sample/exe"],
 )
-
 
 native_image(
     name = "with_middle",
