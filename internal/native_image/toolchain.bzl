@@ -25,26 +25,6 @@ load(
     "cc_common",
 )
 
-def _compiler_wrapper(ctx, compiler, flags):
-    wrapper = ctx.actions.declare_file(ctx.label.name + "_native_compiler.sh")
-    ctx.actions.write(wrapper, """#!/bin/sh
-set -eu
-case "$0" in
-  /*) self=$0 ;;
-  *) self=$PWD/$0 ;;
-esac
-root=${self%%/%s}
-# Native Image invokes this compiler from its temporary build directory. Keep its
-# relative object paths and expose the execroot paths used by the Bazel toolchain.
-for dir in external bazel-out; do
-  if [ -d "$root/$dir" ] && [ ! -e "$dir" ]; then
-    ln -s "$root/$dir" "$dir" 2>/dev/null || test -e "$dir"
-  fi
-done
-exec %s %s "$@"
-""" % (shell.quote(wrapper.path), shell.quote(compiler) if compiler.startswith("/") else '"$root"/' + shell.quote(compiler), " ".join([shell.quote(flag) for flag in flags])), is_executable = True)
-    return wrapper
-
 def resolve_cc_toolchain(ctx, transitive_inputs, *, is_windows):
     """Build a context struct for accessing the native C toolchain.
 
@@ -154,12 +134,12 @@ def resolve_cc_toolchain(ctx, transitive_inputs, *, is_windows):
                 action_name = action,
                 variables = variables,
             ))
-        wrapper = _compiler_wrapper(ctx, c_compiler_path, flags)
         driver = ctx.file._native_compiler_driver
-        transitive_inputs.append(depset([driver, wrapper]))
+        transitive_inputs.append(depset([driver]))
         # Graal checks the compiler option for exact equality across all layers.
         env["RULES_GRAALVM_CC_DRIVER"] = driver.path
-        env["RULES_GRAALVM_CC_WRAPPER"] = wrapper.path
+        env["RULES_GRAALVM_CC"] = c_compiler_path
+        env["RULES_GRAALVM_CC_FLAGS"] = " ".join([shell.quote(flag) for flag in flags])
         c_compiler_path = driver.path
 
     return struct(
