@@ -188,7 +188,8 @@ def _layer_import_impl(ctx):
             suffix = ".dylib"
         elif ctx.target_platform_has_constraint(ctx.attr._windows[platform_common.ConstraintValueInfo]):
             suffix = ".dll"
-        basename = archive.basename[:-4] + suffix
+        stem = archive.basename[:-4]
+        basename = (stem if stem.startswith("lib") else "lib" + stem) + suffix
     if "/" in basename or "\\" in basename or basename in [".", ".."]:
         fail("library_name must be a basename")
     library = ctx.actions.declare_file(ctx.label.name + "/" + basename)

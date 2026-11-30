@@ -113,7 +113,8 @@ def _graal_layer_implementation(ctx):
         shared_lib_ext = _SHARED_LIB_EXT_WINDOWS
     else:
         shared_lib_ext = _SHARED_LIB_EXT_LINUX
-    layer_shared_lib = ctx.actions.declare_file(ctx.attr.name + shared_lib_ext)
+    library_name = ctx.attr.name if ctx.attr.name.startswith("lib") else "lib" + ctx.attr.name
+    layer_shared_lib = ctx.actions.declare_file(library_name + shared_lib_ext)
 
     path_list_separator = ";" if is_windows else ":"
 

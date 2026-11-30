@@ -160,9 +160,9 @@ def assemble_layer_build_options(
     # native-image requires an image name even for layer builds (`-o <name>` / `-H:Name=<name>`).
     # Derive it from the declared `.nil` basename, trimming the suffix so the auxiliary `.so`
     # lands next to the tree with a sensible name.
-    image_name = layer_tree.basename
-    if image_name.endswith(".nil"):
-        image_name = image_name[:-len(".nil")]
+    image_name = layer_tree.basename[:-len(".nil")]
+    if not image_name.startswith("lib"):
+        image_name = "lib" + image_name
     args.add(image_name, format = "-H:Name=%s")
     args.add(layer_tree.dirname, format = "-H:Path=%s")
 
