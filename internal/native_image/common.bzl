@@ -54,6 +54,7 @@ _NATIVE_IMAGE_ATTRS = {
     "main_class": attr.string(
         mandatory = False,
     ),
+    "emit_cc_info": attr.bool(default = True, doc = "Declare Native Image C headers and expose the shared library to C/C++ consumers."),
     "shared_library": attr.bool(
         mandatory = False,
         default = False,

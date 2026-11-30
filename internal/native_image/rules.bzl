@@ -155,7 +155,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     # already emits these into `-H:Path=<binary_dir>` when `--shared` is set;
     # declaring them brings them under the action's tracked outputs.
     declared_headers = []
-    if ctx.attr.shared_library and not output_directory:
+    if ctx.attr.shared_library and ctx.attr.emit_cc_info and not output_directory:
         declared_headers = _declare_shared_library_headers(ctx, binary)
 
     # Optional TreeArtifact output capturing native-image's intermediate build directory so
@@ -384,7 +384,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
 
     cc_info_provider = None
     cc_info_staged_headers = []
-    if ctx.attr.shared_library:
+    if ctx.attr.shared_library and ctx.attr.emit_cc_info:
         cc_info_provider, cc_info_staged_headers = _build_shared_library_cc_info(
             ctx,
             binary,
