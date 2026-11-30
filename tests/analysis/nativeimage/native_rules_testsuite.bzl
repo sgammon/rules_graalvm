@@ -9,7 +9,6 @@ load(
     "analysis_test",
     "test_suite",
 )
-load("@rules_testing//lib:truth.bzl", "matching")
 load("@rules_testing//lib:util.bzl", "TestingAspectInfo")
 load(
     "@rules_testing//lib:truth.bzl",
