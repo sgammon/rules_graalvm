@@ -279,6 +279,7 @@ _NATIVE_IMAGE_ATTRS = {
         mandatory = False,
         default = [],
     ),
+    "_native_compiler_driver": attr.label(default = Label("//internal/native_image:native_compiler.sh"), allow_single_file = True),
     "_cc_toolchain": attr.label(
         default = Label(_BAZEL_CURRENT_CPP_TOOLCHAIN),
     ),

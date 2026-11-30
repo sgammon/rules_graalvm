@@ -155,8 +155,12 @@ def resolve_cc_toolchain(ctx, transitive_inputs, *, is_windows):
                 variables = variables,
             ))
         wrapper = _compiler_wrapper(ctx, c_compiler_path, flags)
-        transitive_inputs.append(depset([wrapper]))
-        c_compiler_path = wrapper.path
+        driver = ctx.file._native_compiler_driver
+        transitive_inputs.append(depset([driver, wrapper]))
+        # Graal checks the compiler option for exact equality across all layers.
+        env["RULES_GRAALVM_CC_DRIVER"] = driver.path
+        env["RULES_GRAALVM_CC_WRAPPER"] = wrapper.path
+        c_compiler_path = driver.path
 
     return struct(
         c_compiler_path = c_compiler_path,

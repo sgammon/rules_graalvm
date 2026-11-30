@@ -457,7 +457,7 @@ def _test_cc_toolchain_flags(name):
 
 def _test_cc_toolchain_flags_impl(env, target):
     action = env.expect.that_target(target).action_named("NativeImageLayer")
-    action.argv().contains_predicate(matching.str_matches("--native-compiler-path=*_native_compiler.sh"))
+    action.argv().contains_predicate(matching.str_matches("--native-compiler-path=*native_compiler.sh"))
 
 ## Exports.
 def rules_graalvm_nativeimage_testsuite(name):
