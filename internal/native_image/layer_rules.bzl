@@ -266,6 +266,7 @@ def _graal_layer_implementation(ctx):
             files = depset(default_files),
             runfiles = ctx.runfiles(files = default_files),
         ),
+        OutputGroupInfo(layer_bundle = depset([layer_tree]), runtime_libraries = transitive_shared_libs),
         NativeImageLayerInfo(
             modulepath = modulepath,
             layer_file = layer_tree,

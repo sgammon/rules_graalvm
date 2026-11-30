@@ -72,3 +72,9 @@ java_binary(
     srcs = ["SysrootLauncher.java"],
     main_class = "build.bazel.rules_graalvm.SysrootLauncher",
 )
+
+java_binary(
+    name = "extract_layer_library",
+    srcs = ["ExtractLayerLibrary.java"],
+    main_class = "build.bazel.rules_graalvm.ExtractLayerLibrary",
+)

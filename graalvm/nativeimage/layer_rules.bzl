@@ -23,6 +23,7 @@ load(
 load(
     "//internal/native_image:settings.bzl",
     "NativeImageInfo",
+    "NativeImageLayerInfo",
 )
 
 _DEFAULT_NATIVE_IMAGE_SETTINGS = Label("@rules_graalvm//internal/native_image:defaults")
@@ -174,3 +175,55 @@ def native_image_layer(
         proxy_configuration = proxy_configuration,
         **kwargs
     )
+
+def _layer_import_impl(ctx):
+    archive = ctx.file.src
+    parent = ctx.attr.parent[NativeImageLayerInfo] if ctx.attr.parent else None
+    basename = ctx.attr.library_name
+    if not basename:
+        suffix = ".so"
+        if ctx.target_platform_has_constraint(ctx.attr._macos[platform_common.ConstraintValueInfo]):
+            suffix = ".dylib"
+        elif ctx.target_platform_has_constraint(ctx.attr._windows[platform_common.ConstraintValueInfo]):
+            suffix = ".dll"
+        basename = archive.basename[:-4] + suffix
+    if "/" in basename or "\\" in basename or basename in [".", ".."]:
+        fail("library_name must be a basename")
+    library = ctx.actions.declare_file(ctx.label.name + "/" + basename)
+    ctx.actions.run(
+        executable = ctx.executable._extract,
+        inputs = [archive],
+        outputs = [library],
+        arguments = [archive.path, library.path],
+        mnemonic = "ExtractNativeImageLayerLibrary",
+    )
+    libraries = depset([library] + ctx.files.runtime_libraries, transitive = [parent.transitive_shared_libs] if parent else [])
+    return [
+        DefaultInfo(files = depset([archive, library]), runfiles = ctx.runfiles(transitive_files = libraries)),
+        OutputGroupInfo(layer_bundle = depset([archive]), runtime_libraries = libraries),
+        NativeImageLayerInfo(
+            layer_file = archive,
+            shared_lib = library,
+            transitive_shared_libs = libraries,
+            transitive_layer_files = depset([archive], transitive = [parent.transitive_layer_files] if parent else [], order = "postorder"),
+            classpath_depset = depset(transitive = ([parent.classpath_depset] if parent else []) + [depset(ctx.files.classpath)]),
+            modulepath = depset(transitive = ([parent.modulepath] if parent else []) + [depset(ctx.files.modulepath)]),
+            propagated_args = parent.propagated_args if parent else None,
+        ),
+    ]
+
+native_image_layer_import = rule(
+    doc = "Import a prebuilt .nil bundle with its matching runtime jars and optional parent layer.",
+    implementation = _layer_import_impl,
+    attrs = {
+        "src": attr.label(allow_single_file = [".nil"], mandatory = True),
+        "parent": attr.label(providers = [NativeImageLayerInfo]),
+        "classpath": attr.label_list(allow_files = [".jar"]),
+        "modulepath": attr.label_list(allow_files = [".jar"]),
+        "runtime_libraries": attr.label_list(allow_files = True),
+        "library_name": attr.string(doc = "Embedded library basename when it differs from the archive stem and platform suffix."),
+        "_extract": attr.label(default = Label("//internal/native_image:extract_layer_library"), cfg = "exec", executable = True),
+        "_macos": attr.label(default = "@platforms//os:macos"),
+        "_windows": attr.label(default = "@platforms//os:windows"),
+    },
+)

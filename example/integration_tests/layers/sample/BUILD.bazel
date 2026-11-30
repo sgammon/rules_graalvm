@@ -3,6 +3,7 @@ load(
     "@rules_graalvm//graalvm:defs.bzl",
     "native_image",
     "native_image_layer",
+    "native_image_layer_import",
 )
 load("@rules_java//java:defs.bzl", "java_binary")
 
@@ -14,6 +15,25 @@ native_image_layer(
     deps = ["//sample/base"],
 )
 
+filegroup(
+    name = "base_bundle",
+    srcs = [":libbase"],
+    output_group = "layer_bundle",
+)
+
+native_image_layer_import(
+    name = "imported_base",
+    src = ":base_bundle",
+    classpath = ["//sample/base"],
+)
+
+native_image_layer(
+    name = "libmiddle",
+    layers = [":imported_base"],
+    directives = ["package=exe"],
+    deps = ["//sample/exe"],
+)
+
 java_binary(
     name = "mainjvm",
     main_class = ENTRY,
@@ -22,7 +42,7 @@ java_binary(
 
 native_image(
     name = "main",
-    layers = [":libbase"],
+    layers = [":libmiddle"],
     main_class = ENTRY,
     deps = ["//sample/exe"],
 )

@@ -3,6 +3,7 @@
 load(
     "//graalvm/nativeimage:layer_rules.bzl",
     _native_image_layer = "native_image_layer",
+    _native_image_layer_import = "native_image_layer_import",
 )
 load(
     "//graalvm/nativeimage:rules.bzl",
@@ -24,3 +25,4 @@ reachability_metadata = _reachability_metadata
 
 # buildifier: disable=name-conventions
 NativeImageLayerInfo = _NativeImageLayerInfo
+native_image_layer_import = _native_image_layer_import
