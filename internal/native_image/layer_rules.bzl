@@ -57,7 +57,7 @@ def _graal_layer_implementation(ctx):
     # Classpath: parent's jars first (if any), then this rule's deps. `depset` dedupes so a jar
     # shared between parent and child appears once, and its topological ordering places parent
     # entries ahead of child entries — matching what SVM's layered-image compat check expects.
-    local_cp = depset(transitive = [
+    local_cp = depset(ctx.files.classpath, transitive = [
         dep[JavaInfo].transitive_runtime_jars
         for dep in ctx.attr.deps
     ])
@@ -67,7 +67,8 @@ def _graal_layer_implementation(ctx):
     ] + [local_cp])
 
     direct_inputs = ctx.files.additional_inputs[:]
-    transitive_inputs = [classpath_depset]
+    modulepath = depset(transitive = [p.modulepath for p in parent_infos] + [depset(ctx.files.modulepath)])
+    transitive_inputs = [classpath_depset, modulepath]
 
     # Resolve GraalVM toolchain.
     gvm_toolchain = ctx.toolchains[_GVM_TOOLCHAIN_TYPE].graalvm
@@ -117,6 +118,7 @@ def _graal_layer_implementation(ctx):
     path_list_separator = ";" if is_windows else ":"
 
     args = ctx.actions.args().use_param_file("@%s", use_always = False)
+    args.add_joined("--module-path", modulepath, join_with = ";" if is_windows else ":")
 
     _assemble_layer_build_options(
         ctx,
@@ -161,7 +163,7 @@ def _graal_layer_implementation(ctx):
     # has to advertise its own search path. Since we co-locate everything in the consumer's
     # `runtime_libs/`, `$ORIGIN` covers that case and `$ORIGIN/<layer>.runtime_libs` covers the
     # standalone case. Skip on Windows (DLL search uses the executable directory by default).
-    if cc_dyn_staged:
+    if cc_dyn_staged or parent_infos:
         rpath_args = []
         if is_macos:
             rpath_args.append("-H:NativeLinkerOption=-Wl,-rpath,@loader_path/%s" % runtime_libs_dir)
@@ -192,7 +194,24 @@ def _graal_layer_implementation(ctx):
     }
 
     graal_actions = _wrap_actions_for_graal(ctx.actions)
-    if is_macos:
+    if native_toolchain.sysroot and not is_windows:
+        # A hermetic C toolchain carries its libc and headers in a sysroot, which its own compile and link
+        # actions pass as a flag. native-image calls the compiler itself, with none of those flags, from its
+        # own temporary directory: the launcher passes the sysroot, made absolute where the action starts.
+        sysroot_params = dict(run_params)
+        sysroot_params.pop("executable")
+        native_image = ctx.attr.native_image_tool[DefaultInfo].files_to_run if graal_attr else graal
+        sysroot_args = ctx.actions.args()
+        sysroot_args.add(native_image.executable.path)
+        sysroot_args.add(native_toolchain.sysroot)
+        graal_actions.run(
+            executable = ctx.executable._sysroot_launcher,
+            arguments = [sysroot_args, args],
+            tools = [native_image],
+            **sysroot_params
+        )
+
+    elif is_macos:
         xcode_args = ctx.actions.args()
         xcode_args.add(apple_support.path_placeholders.xcode(), format = "-EDEVELOPER_DIR=%s")
         xcode_args.add(apple_support.path_placeholders.sdkroot(), format = "-ESDKROOT=%s")
@@ -248,6 +267,7 @@ def _graal_layer_implementation(ctx):
             runfiles = ctx.runfiles(files = default_files),
         ),
         NativeImageLayerInfo(
+            modulepath = modulepath,
             layer_file = layer_tree,
             shared_lib = layer_shared_lib,
             classpath_depset = classpath_depset,

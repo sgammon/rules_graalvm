@@ -73,7 +73,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
 
     # Classpath includes parent-layer jars first (if any) so SVM sees a superset of the parent's
     # classpath, as required by the layered-image compatibility check.
-    local_cp = depset(transitive = [
+    local_cp = depset(ctx.files.classpath, transitive = [
         dep[JavaInfo].transitive_runtime_jars
         for dep in ctx.attr.deps
     ])
@@ -83,7 +83,8 @@ def _graal_binary_implementation(ctx, output_directory = False):
     ] + [local_cp])
 
     direct_inputs = ctx.files.additional_inputs[:]
-    transitive_inputs = [classpath_depset]
+    modulepath = depset(transitive = [p.modulepath for p in parent_infos] + [depset(ctx.files.modulepath)])
+    transitive_inputs = [classpath_depset, modulepath]
 
     # Parent `.nil` archives flow into the action inputs via their `transitive_layer_files`
     # depset (which includes the parent plus its own ancestors).
@@ -136,6 +137,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
         bin_postfix = _BIN_POSTFIX_SO
 
     args = ctx.actions.args().use_param_file("@%s", use_always = False)
+    args.add_joined("--module-path", modulepath, join_with = ";" if is_windows else ":")
     binary = _prepare_native_image_rule_context(
         ctx,
         args,

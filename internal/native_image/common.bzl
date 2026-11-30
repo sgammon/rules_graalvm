@@ -45,6 +45,8 @@ _OPTIMIZATION_MODE_CONDITION = select({
 })
 
 _NATIVE_IMAGE_ATTRS = {
+    "classpath": attr.label_list(allow_files = [".jar"], doc = "Ordered runtime jars inherited by child images."),
+    "modulepath": attr.label_list(allow_files = [".jar"], doc = "Ordered module path inherited by child images."),
     "deps": attr.label_list(
         providers = [[JavaInfo]],
         mandatory = True,

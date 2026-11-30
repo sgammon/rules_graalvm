@@ -42,6 +42,7 @@ _NativeImageInfo = provider(
 
 _NativeImageLayerInfo = provider(
     fields = {
+        "modulepath": "Module jars required when extending this layer.",
         "layer_file": "The `.nil` archive file produced by this layer's native-image invocation.",
         "shared_lib": "The layer's runtime shared library (`.so` / `.dylib` / `.dll`). Consumers must stage this next to the produced binary so the dynamic linker can find it at runtime.",
         "classpath_depset": "depset[File] of transitive runtime JARs composing this layer's classpath. Merged into child builds so SVM's compatibility check passes.",
