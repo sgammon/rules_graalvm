@@ -410,11 +410,14 @@ def _configure_common_build_options(
 
     # extra_args: propagated parent values first, then this rule's (last-wins semantics preserved).
     # `$(location)` expands against `data` and the build-only `additional_inputs`.
+    location_targets = ctx.attr.data + ctx.attr.additional_inputs
+    if hasattr(ctx.attr, "classpath"):
+        location_targets = location_targets + ctx.attr.classpath + ctx.attr.modulepath
     if propagated and propagated.extra_args:
         for arg in propagated.extra_args:
             expanded_arg = ctx.expand_make_variables(
                 "extra_args",
-                ctx.expand_location(arg, ctx.attr.data + ctx.attr.additional_inputs),
+                ctx.expand_location(arg, location_targets),
                 {},
             )
             if expanded_arg or not arg:
@@ -423,7 +426,7 @@ def _configure_common_build_options(
     for arg in ctx.attr.extra_args:
         expanded_arg = ctx.expand_make_variables(
             "extra_args",
-            ctx.expand_location(arg, ctx.attr.data + ctx.attr.additional_inputs),
+            ctx.expand_location(arg, location_targets),
             {},
         )
         if expanded_arg or not arg:

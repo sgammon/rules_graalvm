@@ -128,7 +128,6 @@
     "https://bcr.bazel.build/modules/rules_java/4.0.0/MODULE.bazel": "5a78a7ae82cd1a33cef56dc578c7d2a46ed0dca12643ee45edbb8417899e6f74",
     "https://bcr.bazel.build/modules/rules_java/5.3.5/MODULE.bazel": "a4ec4f2db570171e3e5eb753276ee4b389bae16b96207e9d3230895c99644b86",
     "https://bcr.bazel.build/modules/rules_java/6.5.2/MODULE.bazel": "1d440d262d0e08453fa0c4d8f699ba81609ed0e9a9a0f02cd10b3e7942e61e31",
-    "https://bcr.bazel.build/modules/rules_java/7.1.0/MODULE.bazel": "30d9135a2b6561c761bd67bd4990da591e6bdc128790ce3e7afd6a3558b2fb64",
     "https://bcr.bazel.build/modules/rules_java/7.10.0/MODULE.bazel": "530c3beb3067e870561739f1144329a21c851ff771cd752a49e06e3dc9c2e71a",
     "https://bcr.bazel.build/modules/rules_java/7.12.2/MODULE.bazel": "579c505165ee757a4280ef83cda0150eea193eed3bef50b1004ba88b99da6de6",
     "https://bcr.bazel.build/modules/rules_java/7.2.0/MODULE.bazel": "06c0334c9be61e6cef2c8c84a7800cef502063269a5af25ceb100b192453d4ab",
@@ -142,6 +141,7 @@
     "https://bcr.bazel.build/modules/rules_jvm_external/4.4.2/MODULE.bazel": "a56b85e418c83eb1839819f0b515c431010160383306d13ec21959ac412d2fe7",
     "https://bcr.bazel.build/modules/rules_jvm_external/5.1/MODULE.bazel": "33f6f999e03183f7d088c9be518a63467dfd0be94a11d0055fe2d210f89aa909",
     "https://bcr.bazel.build/modules/rules_jvm_external/5.2/MODULE.bazel": "d9351ba35217ad0de03816ef3ed63f89d411349353077348a45348b096615036",
+    "https://bcr.bazel.build/modules/rules_jvm_external/5.3/MODULE.bazel": "bf93870767689637164657731849fb887ad086739bd5d360d90007a581d5527d",
     "https://bcr.bazel.build/modules/rules_jvm_external/6.3/MODULE.bazel": "c998e060b85f71e00de5ec552019347c8bca255062c990ac02d051bb80a38df0",
     "https://bcr.bazel.build/modules/rules_jvm_external/6.7/MODULE.bazel": "e717beabc4d091ecb2c803c2d341b88590e9116b8bf7947915eeb33aab4f96dd",
     "https://bcr.bazel.build/modules/rules_jvm_external/6.7/source.json": "5426f412d0a7fc6b611643376c7e4a82dec991491b9ce5cb1cfdd25fe2e92be4",
@@ -200,10 +200,14 @@
   "moduleExtensions": {
     "@@rules_graalvm+//:extensions.bzl%graalvm": {
       "general": {
-        "bzlTransitiveDigest": "CrNeEXnNWWgJReVPNvcDRabqh+xjdOd3EDTbr5rgN4c=",
-        "usagesDigest": "0xCHfNapcDFtI6g16Fzlpbvqpes1WL/Zln9ZnxOIH04=",
+        "bzlTransitiveDigest": "HWHv0kNBItE5nBZ+4Cj8tBDRLuVkcnnJYPL5H8m6pGo=",
+        "usagesDigest": "I5TYfizXSt7FK+N3p5QfIuiPV+H73erLlFJrbGdQq1U=",
         "recordedInputs": [
-          "REPO_MAPPING:rules_graalvm+,bazel_skylib bazel_skylib+"
+          "REPO_MAPPING:bazel_features+,bazel_features_globals bazel_features++version_extension+bazel_features_globals",
+          "REPO_MAPPING:bazel_features+,bazel_features_version bazel_features++version_extension+bazel_features_version",
+          "REPO_MAPPING:rules_graalvm+,bazel_features bazel_features+",
+          "REPO_MAPPING:rules_graalvm+,bazel_skylib bazel_skylib+",
+          "REPO_MAPPING:rules_graalvm+,bazel_tools bazel_tools"
         ],
         "generatedRepoSpecs": {
           "graalvm_toolchains": {
@@ -226,212 +230,79 @@
           "graalvm": {
             "repoRuleId": "@@rules_graalvm+//internal:graalvm_bindist.bzl%_graalvm_bindist_repository",
             "attributes": {
-              "version": "25.1.0-dev+10.1",
+              "version": "25.5.5.0.3",
               "java_version": "25",
-              "distribution": "oracle",
+              "distribution": "ce",
               "components": [],
               "setup_actions": [],
               "enable_toolchain": true,
-              "toolchain_config": "graalvm_toolchains",
-              "url_per_platform": {
-                "linux-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-x64_bin.tar.gz",
-                "linux-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-aarch64_bin.tar.gz",
-                "macos-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_macos-aarch64_bin.tar.gz",
-                "windows-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_windows-x64_bin.zip"
-              },
-              "sha256_per_platform": {
-                "linux-x64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "linux-aarch64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "macos-aarch64": "0a534f83c039c852cf1511d9f4aa5ee0509cf95a473e70d9a61cff9735315d2a",
-                "windows-x64": "b77632236ad440b7c4e46bad608052d39d20f5e0a0932d008a183e031ef98bbc"
-              },
-              "strip_prefix_per_platform": {
-                "linux-x64": "graalvm-25.1.0-dev+10.1",
-                "linux-aarch64": "graalvm-25.1.0-dev+10.1",
-                "macos-aarch64": "graalvm-25.1.0-dev+10.1/Contents/Home",
-                "windows-x64": "graalvm-25.1.0-dev+10.1"
-              },
-              "maven_resource_bundle": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/maven-resource-bundle-25.1.0-ea.23.zip",
-              "maven_resource_bundle_sha256": "0b8fb652357004e959313f6dcc905a0f16b66ee486de2cd6c9c66c8847ed2c9e"
+              "toolchain_config": "graalvm_toolchains"
             }
           },
           "graalvm_linux_x64": {
             "repoRuleId": "@@rules_graalvm+//internal:graalvm_bindist.bzl%_graalvm_bindist_repository",
             "attributes": {
-              "version": "25.1.0-dev+10.1",
+              "version": "25.5.5.0.3",
               "java_version": "25",
-              "distribution": "oracle",
+              "distribution": "ce",
               "components": [],
               "setup_actions": [],
               "enable_toolchain": true,
               "toolchain_config": "graalvm_toolchains",
-              "platform_key": "linux-x64",
-              "url_per_platform": {
-                "linux-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-x64_bin.tar.gz",
-                "linux-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-aarch64_bin.tar.gz",
-                "macos-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_macos-aarch64_bin.tar.gz",
-                "windows-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_windows-x64_bin.zip"
-              },
-              "sha256_per_platform": {
-                "linux-x64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "linux-aarch64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "macos-aarch64": "0a534f83c039c852cf1511d9f4aa5ee0509cf95a473e70d9a61cff9735315d2a",
-                "windows-x64": "b77632236ad440b7c4e46bad608052d39d20f5e0a0932d008a183e031ef98bbc"
-              },
-              "strip_prefix_per_platform": {
-                "linux-x64": "graalvm-25.1.0-dev+10.1",
-                "linux-aarch64": "graalvm-25.1.0-dev+10.1",
-                "macos-aarch64": "graalvm-25.1.0-dev+10.1/Contents/Home",
-                "windows-x64": "graalvm-25.1.0-dev+10.1"
-              },
-              "maven_resource_bundle": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/maven-resource-bundle-25.1.0-ea.23.zip",
-              "maven_resource_bundle_sha256": "0b8fb652357004e959313f6dcc905a0f16b66ee486de2cd6c9c66c8847ed2c9e"
+              "platform_key": "linux-x64"
             }
           },
           "graalvm_linux_aarch64": {
             "repoRuleId": "@@rules_graalvm+//internal:graalvm_bindist.bzl%_graalvm_bindist_repository",
             "attributes": {
-              "version": "25.1.0-dev+10.1",
+              "version": "25.5.5.0.3",
               "java_version": "25",
-              "distribution": "oracle",
+              "distribution": "ce",
               "components": [],
               "setup_actions": [],
               "enable_toolchain": true,
               "toolchain_config": "graalvm_toolchains",
-              "platform_key": "linux-aarch64",
-              "url_per_platform": {
-                "linux-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-x64_bin.tar.gz",
-                "linux-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-aarch64_bin.tar.gz",
-                "macos-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_macos-aarch64_bin.tar.gz",
-                "windows-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_windows-x64_bin.zip"
-              },
-              "sha256_per_platform": {
-                "linux-x64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "linux-aarch64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "macos-aarch64": "0a534f83c039c852cf1511d9f4aa5ee0509cf95a473e70d9a61cff9735315d2a",
-                "windows-x64": "b77632236ad440b7c4e46bad608052d39d20f5e0a0932d008a183e031ef98bbc"
-              },
-              "strip_prefix_per_platform": {
-                "linux-x64": "graalvm-25.1.0-dev+10.1",
-                "linux-aarch64": "graalvm-25.1.0-dev+10.1",
-                "macos-aarch64": "graalvm-25.1.0-dev+10.1/Contents/Home",
-                "windows-x64": "graalvm-25.1.0-dev+10.1"
-              },
-              "maven_resource_bundle": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/maven-resource-bundle-25.1.0-ea.23.zip",
-              "maven_resource_bundle_sha256": "0b8fb652357004e959313f6dcc905a0f16b66ee486de2cd6c9c66c8847ed2c9e"
+              "platform_key": "linux-aarch64"
             }
           },
           "graalvm_macos_x64": {
             "repoRuleId": "@@rules_graalvm+//internal:graalvm_bindist.bzl%_graalvm_bindist_repository",
             "attributes": {
-              "version": "25.1.0-dev+10.1",
+              "version": "25.5.5.0.3",
               "java_version": "25",
-              "distribution": "oracle",
+              "distribution": "ce",
               "components": [],
               "setup_actions": [],
               "enable_toolchain": true,
               "toolchain_config": "graalvm_toolchains",
-              "platform_key": "macos-x64",
-              "url_per_platform": {
-                "linux-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-x64_bin.tar.gz",
-                "linux-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-aarch64_bin.tar.gz",
-                "macos-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_macos-aarch64_bin.tar.gz",
-                "windows-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_windows-x64_bin.zip"
-              },
-              "sha256_per_platform": {
-                "linux-x64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "linux-aarch64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "macos-aarch64": "0a534f83c039c852cf1511d9f4aa5ee0509cf95a473e70d9a61cff9735315d2a",
-                "windows-x64": "b77632236ad440b7c4e46bad608052d39d20f5e0a0932d008a183e031ef98bbc"
-              },
-              "strip_prefix_per_platform": {
-                "linux-x64": "graalvm-25.1.0-dev+10.1",
-                "linux-aarch64": "graalvm-25.1.0-dev+10.1",
-                "macos-aarch64": "graalvm-25.1.0-dev+10.1/Contents/Home",
-                "windows-x64": "graalvm-25.1.0-dev+10.1"
-              },
-              "maven_resource_bundle": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/maven-resource-bundle-25.1.0-ea.23.zip",
-              "maven_resource_bundle_sha256": "0b8fb652357004e959313f6dcc905a0f16b66ee486de2cd6c9c66c8847ed2c9e"
+              "platform_key": "macos-x64"
             }
           },
           "graalvm_macos_aarch64": {
             "repoRuleId": "@@rules_graalvm+//internal:graalvm_bindist.bzl%_graalvm_bindist_repository",
             "attributes": {
-              "version": "25.1.0-dev+10.1",
+              "version": "25.5.5.0.3",
               "java_version": "25",
-              "distribution": "oracle",
+              "distribution": "ce",
               "components": [],
               "setup_actions": [],
               "enable_toolchain": true,
               "toolchain_config": "graalvm_toolchains",
-              "platform_key": "macos-aarch64",
-              "url_per_platform": {
-                "linux-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-x64_bin.tar.gz",
-                "linux-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-aarch64_bin.tar.gz",
-                "macos-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_macos-aarch64_bin.tar.gz",
-                "windows-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_windows-x64_bin.zip"
-              },
-              "sha256_per_platform": {
-                "linux-x64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "linux-aarch64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "macos-aarch64": "0a534f83c039c852cf1511d9f4aa5ee0509cf95a473e70d9a61cff9735315d2a",
-                "windows-x64": "b77632236ad440b7c4e46bad608052d39d20f5e0a0932d008a183e031ef98bbc"
-              },
-              "strip_prefix_per_platform": {
-                "linux-x64": "graalvm-25.1.0-dev+10.1",
-                "linux-aarch64": "graalvm-25.1.0-dev+10.1",
-                "macos-aarch64": "graalvm-25.1.0-dev+10.1/Contents/Home",
-                "windows-x64": "graalvm-25.1.0-dev+10.1"
-              },
-              "maven_resource_bundle": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/maven-resource-bundle-25.1.0-ea.23.zip",
-              "maven_resource_bundle_sha256": "0b8fb652357004e959313f6dcc905a0f16b66ee486de2cd6c9c66c8847ed2c9e"
+              "platform_key": "macos-aarch64"
             }
           },
           "graalvm_windows_x64": {
             "repoRuleId": "@@rules_graalvm+//internal:graalvm_bindist.bzl%_graalvm_bindist_repository",
             "attributes": {
-              "version": "25.1.0-dev+10.1",
+              "version": "25.5.5.0.3",
               "java_version": "25",
-              "distribution": "oracle",
+              "distribution": "ce",
               "components": [],
               "setup_actions": [],
               "enable_toolchain": true,
               "toolchain_config": "graalvm_toolchains",
-              "platform_key": "windows-x64",
-              "url_per_platform": {
-                "linux-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-x64_bin.tar.gz",
-                "linux-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_linux-aarch64_bin.tar.gz",
-                "macos-aarch64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_macos-aarch64_bin.tar.gz",
-                "windows-x64": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/graalvm-jdk-25e1-25.0.2-ea.23_windows-x64_bin.zip"
-              },
-              "sha256_per_platform": {
-                "linux-x64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "linux-aarch64": "61e024fcf510c2d794f84da6fb43d734dd841380a3a0811f43cd95e867c4e75b",
-                "macos-aarch64": "0a534f83c039c852cf1511d9f4aa5ee0509cf95a473e70d9a61cff9735315d2a",
-                "windows-x64": "b77632236ad440b7c4e46bad608052d39d20f5e0a0932d008a183e031ef98bbc"
-              },
-              "strip_prefix_per_platform": {
-                "linux-x64": "graalvm-25.1.0-dev+10.1",
-                "linux-aarch64": "graalvm-25.1.0-dev+10.1",
-                "macos-aarch64": "graalvm-25.1.0-dev+10.1/Contents/Home",
-                "windows-x64": "graalvm-25.1.0-dev+10.1"
-              },
-              "maven_resource_bundle": "https://github.com/graalvm/oracle-graalvm-ea-builds/releases/download/jdk-25e1-25.0.2-ea.23/maven-resource-bundle-25.1.0-ea.23.zip",
-              "maven_resource_bundle_sha256": "0b8fb652357004e959313f6dcc905a0f16b66ee486de2cd6c9c66c8847ed2c9e"
+              "platform_key": "windows-x64"
             }
-          }
-        }
-      }
-    },
-    "@@rules_graalvm+//internal:cc_shim_extensions.bzl%cc_shim_extension": {
-      "general": {
-        "bzlTransitiveDigest": "QZZfMlmz9c8jevjMKhv2Qo+N/CDOgPpNxtsCt5TZH/c=",
-        "usagesDigest": "DM9hSk8jMpJTU27XCnpMXd76b0p1pdyU0CbCliylelM=",
-        "recordedInputs": [],
-        "generatedRepoSpecs": {
-          "rules_graalvm_cc_shim": {
-            "repoRuleId": "@@rules_graalvm+//internal:cc_shim.bzl%cc_shim_repo",
-            "attributes": {}
           }
         }
       }
