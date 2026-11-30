@@ -203,7 +203,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
         out_bin_name = ctx.attr.executable_name.replace("%target%", ctx.attr.name)
         obfuscation_mapping = ctx.actions.declare_file(out_bin_name + ".obfuscation-mapping.json")
 
-    # Emit `-H:LayerUse=<ancestor.nil>` for every ancestor, oldest-first, plus the
+    # Emit `-H:LayerUse=<ancestor.nil>` for the immediate parent, plus the
     # per-target RUNPATH linker option — all wrapped in `experimental_args()` so the gated
     # open/close pair is version-correct (close skipped on GraalVM 21 and older).
     # Runtime linkage: the consumer binary is NEEDED-linked against each ancestor layer's shared
@@ -268,16 +268,12 @@ def _graal_binary_implementation(ctx, output_directory = False):
     # layers or from user-supplied `cc_deps_dynamic`. `LayerUse` flags only fire for layers.
     needs_rpath = bool(parent_infos) or bool(cc_dyn_staged)
     if needs_rpath:
-        layer_args = []
-        for parent in parent_infos:
-            for ancestor in parent.transitive_layer_files.to_list():
-                layer_args.append("-H:LayerUse=%s" % ancestor.path)
+        layer_args = ["-H:LayerUse=%s" % parent.layer_file.path for parent in parent_infos]
         relative_lib_dir = "../" + runtime_libs_dir if output_directory else runtime_libs_dir
-        if needs_rpath:
-            if is_macos:
-                layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,@loader_path/%s" % relative_lib_dir)
-            elif not is_windows:
-                layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,$ORIGIN/%s" % relative_lib_dir)
+        if is_macos:
+            layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,@loader_path/%s" % relative_lib_dir)
+        elif not is_windows:
+            layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,$ORIGIN/%s" % relative_lib_dir)
         if layer_args:
             _experimental_args(args, layer_args, gvm_toolchain = gvm_toolchain)
 

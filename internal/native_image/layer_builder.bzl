@@ -58,50 +58,10 @@ def _validate_path_directives(directives, classpath_files):
                  (value, "\n  ".join(known_list) if known_list else "(none)"))
 
 def _collect_parent_layer_infos(ctx):
-    """Return the list of `NativeImageLayerInfo` providers from `ctx.attr.layers` (0 or 1 today)."""
-    if not hasattr(ctx.attr, "layers") or not ctx.attr.layers:
-        return []
-    return [dep[NativeImageLayerInfo] for dep in ctx.attr.layers]
-
-def _merge_propagated_args(parent_infos, gate_enabled):
-    """Merge parent layers' propagated list-attrs, parent-first. Returns a struct.
-
-    When `gate_enabled` is False (the `_LAYER_AUTO_PROPAGATE` escape hatch), returns empty lists
-    regardless of parents. Classpath propagation and `--layer-use` are unaffected; only the
-    list-attr propagation is gated.
-    """
-    merged = {
-        "initialize_at_build_time": [],
-        "initialize_at_run_time": [],
-        "native_features": [],
-        "extra_args": [],
-    }
-    if not gate_enabled:
-        return struct(**merged)
-    for p in parent_infos:
-        pa = p.propagated_args
-        if pa == None:
-            continue
-        merged["initialize_at_build_time"] = merged["initialize_at_build_time"] + list(pa.initialize_at_build_time)
-        merged["initialize_at_run_time"] = merged["initialize_at_run_time"] + list(pa.initialize_at_run_time)
-        merged["native_features"] = merged["native_features"] + list(pa.native_features)
-        merged["extra_args"] = merged["extra_args"] + list(pa.extra_args)
-    return struct(**merged)
-
-def _collect_layer_use_args(parent_infos, transitive_inputs):
-    """Return the list of `-H:LayerUse=<ancestor.nil>` strings, oldest-first.
-
-    Walks each direct parent's `transitive_layer_files` depset (already containing that
-    parent plus all of its ancestors) and produces one `-H:LayerUse=<path>` arg per archive.
-    Side effect: appends each parent's depset to `transitive_inputs` so the action sees them.
-
-    The layer-related native-image options are experimental and must travel inside an
-    `experimental_args()` block; this function only produces the strings.
-    """
+    """Select the immediate parent archive and retain its transitive inputs."""
     out = []
     for parent in parent_infos:
-        for ancestor in parent.transitive_layer_files.to_list():
-            out.append("-H:LayerUse=%s" % ancestor.path)
+        out.append("-H:LayerUse=%s" % parent.layer_file.path)
         transitive_inputs.append(parent.transitive_layer_files)
     return out
 
@@ -160,7 +120,7 @@ def assemble_layer_build_options(
     # close is skipped to avoid an unrecognized-flag failure.
     layer_args = []
 
-    # Emit `-H:LayerUse` for ancestors first (resolved before create-time validation), then
+    # Emit `-H:LayerUse` for the parent first (resolved before create-time validation), then
     # `-H:LayerCreate` for this layer's own output.
     layer_args.extend(_collect_layer_use_args(parent_infos, transitive_inputs))
     layer_args.append(_layer_create_arg(ctx, layer_tree))
