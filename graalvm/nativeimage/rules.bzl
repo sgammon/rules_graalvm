@@ -34,34 +34,41 @@ _EXEUCTABLE_NAME_CONDITION = select({
     "//conditions:default": "%target%-bin",
 })
 
-_native_image = rule(
-    implementation = _graal_binary_implementation,
-    attrs = dicts.add(_NATIVE_IMAGE_ATTRS, **{
-        "native_image_tool": attr.label(
-            cfg = "exec",
-            allow_files = True,
-            executable = True,
-            mandatory = False,
-        ),
-        "native_image_settings": attr.label_list(
-            providers = [[NativeImageInfo]],
-            mandatory = False,
-            default = [_DEFAULT_NATIVE_IMAGE_SETTINGS],
-        ),
-    }),
-    executable = True,
-    fragments = [
-        "apple",
-        "cpp",
-        "java",
-        "platform",
-        "xcode",
-    ],
-    toolchains = [
-        _BAZEL_CPP_TOOLCHAIN_TYPE,
-        _GVM_TOOLCHAIN_TYPE,
-    ],
-)
+def _directory_implementation(ctx):
+    return _graal_binary_implementation(ctx, output_directory = True)
+
+def _image_rule(implementation, executable):
+    return rule(
+        implementation = implementation,
+        attrs = dicts.add(_NATIVE_IMAGE_ATTRS, **{
+            "native_image_tool": attr.label(
+                cfg = "exec",
+                allow_files = True,
+                executable = True,
+                mandatory = False,
+            ),
+            "native_image_settings": attr.label_list(
+                providers = [[NativeImageInfo]],
+                mandatory = False,
+                default = [_DEFAULT_NATIVE_IMAGE_SETTINGS],
+            ),
+        }),
+        executable = executable,
+        fragments = [
+            "apple",
+            "cpp",
+            "java",
+            "platform",
+            "xcode",
+        ],
+        toolchains = [
+            _BAZEL_CPP_TOOLCHAIN_TYPE,
+            _GVM_TOOLCHAIN_TYPE,
+        ],
+    )
+
+_native_image = _image_rule(_graal_binary_implementation, executable = True)
+_native_image_directory = _image_rule(_directory_implementation, executable = False)
 
 def _validate_layers(layers, target_name):
     if len(layers) > 1:
@@ -108,6 +115,7 @@ def native_image(
         emit_intermediate_dir = False,
         emit_obfuscation_mapping = False,
         resolve_upstream_reachability_metadata = False,
+        output_directory = False,
         **kwargs):
     """Generates and compiles a GraalVM native image from a Java library target.
 
@@ -141,7 +149,7 @@ def native_image(
             and is declared as an output of the native-image action; the rule surfaces it via
             `CcInfo.compilation_context.headers`. No default; optional.
         data: Data files to make available during the compilation. No default; optional.
-        additional_inputs: Additional files to make available to the Native Image build action. `$(location)` references
+        additional_inputs: Additional files to make available to the Native Image build action. `$(execpath LABEL)` references
             to these files in `extra_args` are expanded. No default; optional.
         extra_args: Extra `native-image` args to pass. Last wins. No default; optional.
         allow_fallback: Whether to allow fall-back to a partial native image; defaults to `False`.
@@ -155,6 +163,7 @@ def native_image(
         emit_intermediate_dir: If True, preserve native-image's intermediate build directory as a TreeArtifact output (exposed via `OutputGroupInfo(intermediate_dir=...)`) and pass `-H:TempDirectory=<path>` to direct native-image to use it. Enables downstream rules (e.g., staticlib repackers) to consume the intermediate `<image>.o` file.
         emit_obfuscation_mapping: If True, declare `<image-name>.obfuscation-mapping.json` (the obfuscation symbol map native-image writes next to the binary when `-H:AdvancedObfuscation=export-mapping` is set) as an output, exposed via `OutputGroupInfo(obfuscation_mapping=...)`. Not added to `DefaultInfo.files` (the map can be tens of MiB). Opt-in: the caller must also pass `-H:AdvancedObfuscation=export-mapping` in `extra_args` in tandem, or the declared output is never written and the build fails.
         resolve_upstream_reachability_metadata: Whether to resolve curated reachability metadata for the Maven coordinates this image transitively depends on; Defaults to `False`.
+        output_directory: Return the complete Native Image output directory, including generated headers, libraries, and requested reports. The target is a directory artifact for packaging. executable_name selects the image basename.
         **kwargs: Extra keyword arguments are passed to the underlying `native_image` rule.
     """
 
@@ -184,7 +193,8 @@ def native_image(
         )
         deps = deps + [":%s.reachability" % name]
 
-    _native_image(
+    image_rule = _native_image_directory if output_directory else _native_image
+    image_rule(
         name = name,
         deps = deps,
         main_class = main_class,

@@ -64,7 +64,7 @@ def _build_action_message(ctx):
     }
     return (_mode_label[ctx.attr.optimization_mode or "default"])
 
-def _graal_binary_implementation(ctx):
+def _graal_binary_implementation(ctx, output_directory = False):
     graal_attr = ctx.executable.native_image_tool
 
     # Collect parent layers (0 or 1 today, per macro validation).
@@ -145,6 +145,7 @@ def _graal_binary_implementation(ctx):
         gvm_toolchain,
         bin_postfix = bin_postfix,
         propagated = propagated,
+        output_directory = output_directory,
     )
 
     # When building a shared library, declare per-image and canonical isolate
@@ -152,7 +153,7 @@ def _graal_binary_implementation(ctx):
     # already emits these into `-H:Path=<binary_dir>` when `--shared` is set;
     # declaring them brings them under the action's tracked outputs.
     declared_headers = []
-    if ctx.attr.shared_library:
+    if ctx.attr.shared_library and not output_directory:
         declared_headers = _declare_shared_library_headers(ctx, binary)
 
     # Optional TreeArtifact output capturing native-image's intermediate build directory so
@@ -184,7 +185,7 @@ def _graal_binary_implementation(ctx):
     # collision on `resources/` would surface at analysis time — make the
     # binary live in its own package or `subpackage_visibility` it.
     language_resources_dir = None
-    if ctx.attr.emit_language_resources:
+    if ctx.attr.emit_language_resources and not output_directory:
         language_resources_dir = ctx.actions.declare_directory("resources")
 
     # Optional declared output capturing the obfuscation symbol map native-image writes next to
@@ -198,7 +199,7 @@ def _graal_binary_implementation(ctx):
     # `outputs` and surfaced ONLY via `OutputGroupInfo(obfuscation_mapping=...)` (not
     # `default_files`) — the file can be tens of MiB and plain binary consumers shouldn't drag it.
     obfuscation_mapping = None
-    if ctx.attr.emit_obfuscation_mapping:
+    if ctx.attr.emit_obfuscation_mapping and not output_directory:
         out_bin_name = ctx.attr.executable_name.replace("%target%", ctx.attr.name)
         obfuscation_mapping = ctx.actions.declare_file(out_bin_name + ".obfuscation-mapping.json")
 
@@ -271,11 +272,12 @@ def _graal_binary_implementation(ctx):
         for parent in parent_infos:
             for ancestor in parent.transitive_layer_files.to_list():
                 layer_args.append("-H:LayerUse=%s" % ancestor.path)
+        relative_lib_dir = "../" + runtime_libs_dir if output_directory else runtime_libs_dir
         if needs_rpath:
             if is_macos:
-                layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,@loader_path/%s" % runtime_libs_dir)
+                layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,@loader_path/%s" % relative_lib_dir)
             elif not is_windows:
-                layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,$ORIGIN/%s" % runtime_libs_dir)
+                layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,$ORIGIN/%s" % relative_lib_dir)
         if layer_args:
             _experimental_args(args, layer_args, gvm_toolchain = gvm_toolchain)
 
@@ -370,6 +372,14 @@ def _graal_binary_implementation(ctx):
     # action inputs above. Surface them in `files` and `runfiles` so `bazel build` produces
     # them on disk and `bazel run` resolves the RPATH-relative paths at startup.
     runtime_libs = parent_staged_libs + cc_dyn_staged
+
+    if output_directory:
+        groups = {"intermediate_dir": depset([intermediate_dir])} if intermediate_dir else {}
+        groups["runtime_libraries"] = depset(runtime_libs)
+        return [
+            DefaultInfo(files = depset([binary]), runfiles = ctx.runfiles(files = [binary] + runtime_libs)),
+            OutputGroupInfo(**groups),
+        ]
 
     cc_info_provider = None
     cc_info_staged_headers = []
