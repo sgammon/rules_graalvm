@@ -237,6 +237,7 @@ jobs:
             target: sample
             action: build
             directory: "./example/integration_tests/bazel9"
+            integration_assertions: true
             labs: false
             skip: false
 
@@ -476,7 +477,12 @@ jobs:
         continue-on-error: ${{ inputs.labs }}
         working-directory: ${{ matrix.directory }}
         shell: bash
-        run: bazel ${{ matrix.action || 'build' }} "${{ matrix.target || '//...' }}"
+        run: |
+          if [[ "${{ matrix.integration_assertions || false }}" == "true" ]]; then
+            RULES_GRAALVM_BAZEL_COMMAND=bazel bash ./integration_test.sh
+          else
+            bazel ${{ matrix.action || 'build' }} "${{ matrix.target || '//...' }}"
+          fi
 
   # Separate debug info (#453). On Linux, GraalVM 23+ writes `-g` debug info to `<image>.debug`
   # next to the binary instead of into it. The rule declares that file so Bazel keeps it; this
