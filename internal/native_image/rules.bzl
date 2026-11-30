@@ -276,6 +276,9 @@ def _graal_binary_implementation(ctx, output_directory = False):
             layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,@loader_path/%s" % relative_lib_dir)
         elif not is_windows:
             layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,$ORIGIN/%s" % relative_lib_dir)
+        if output_directory and not is_windows:
+            origin = "@loader_path" if is_macos else "$ORIGIN"
+            layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,%s/%s" % (origin, runtime_libs_dir))
         if layer_args:
             _experimental_args(args, layer_args, gvm_toolchain = gvm_toolchain)
 

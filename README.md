@@ -385,3 +385,32 @@ Built on top of @andyscott's fantastic work with [rules_graal](https://github.co
 
 [1]: https://bazel.build/extending/toolchains
 [2]: ./docs/hermeticity.md
+
+### Native Image layer bundles
+
+Use `native_image_layer` to build a layer. Its `layer_bundle` output group
+selects the single `.nil` archive for distribution. Import a published archive
+with its original runtime jars to build another layer or an executable.
+
+```starlark
+load("@rules_graalvm//graalvm:defs.bzl", "native_image", "native_image_layer_import")
+
+native_image_layer_import(
+    name = "base",
+    src = "libbase.nil",
+    classpath = ["base.jar"],
+)
+
+native_image(
+    name = "app",
+    deps = [":app_java"],
+    layers = [":base"],
+    main_class = "example.Main",
+)
+```
+
+Match the producer's GraalVM, OS, architecture and jar contents. Supply module
+jars through `modulepath`. Set `parent` for an intermediate bundle and
+`runtime_libraries` for additional native dependencies. The import extracts the
+runtime library from the archive. Set `library_name` to its embedded basename
+if the archive was renamed.
