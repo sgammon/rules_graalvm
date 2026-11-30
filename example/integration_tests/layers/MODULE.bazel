@@ -31,7 +31,6 @@ local_path_override(
 )
 
 gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
-
 gvm.graalvm(
     name = "graalvm",
     distribution = "ce",
