@@ -58,6 +58,37 @@ def _validate_path_directives(directives, classpath_files):
                  (value, "\n  ".join(known_list) if known_list else "(none)"))
 
 def _collect_parent_layer_infos(ctx):
+    """Return the list of `NativeImageLayerInfo` providers from `ctx.attr.layers` (0 or 1 today)."""
+    if not hasattr(ctx.attr, "layers") or not ctx.attr.layers:
+        return []
+    return [dep[NativeImageLayerInfo] for dep in ctx.attr.layers]
+
+def _merge_propagated_args(parent_infos, gate_enabled):
+    """Merge parent layers' propagated list-attrs, parent-first. Returns a struct.
+
+    When `gate_enabled` is False (the `_LAYER_AUTO_PROPAGATE` escape hatch), returns empty lists
+    regardless of parents. Classpath propagation and `--layer-use` are unaffected; only the
+    list-attr propagation is gated.
+    """
+    merged = {
+        "initialize_at_build_time": [],
+        "initialize_at_run_time": [],
+        "native_features": [],
+        "extra_args": [],
+    }
+    if not gate_enabled:
+        return struct(**merged)
+    for p in parent_infos:
+        pa = p.propagated_args
+        if pa == None:
+            continue
+        merged["initialize_at_build_time"] = merged["initialize_at_build_time"] + list(pa.initialize_at_build_time)
+        merged["initialize_at_run_time"] = merged["initialize_at_run_time"] + list(pa.initialize_at_run_time)
+        merged["native_features"] = merged["native_features"] + list(pa.native_features)
+        merged["extra_args"] = merged["extra_args"] + list(pa.extra_args)
+    return struct(**merged)
+
+def _collect_layer_use_args(parent_infos, transitive_inputs):
     """Select the immediate parent archive and retain its transitive inputs."""
     out = []
     for parent in parent_infos:
