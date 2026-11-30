@@ -3,28 +3,12 @@ set -euo pipefail
 
 bazel_command="${RULES_GRAALVM_BAZEL_COMMAND:-bazelisk}"
 
-readonly_home="$(mktemp -d)"
-cleanup() {
-    chmod u+w "$readonly_home" 2>/dev/null || true
-    rmdir "$readonly_home" 2>/dev/null || true
-}
-trap cleanup EXIT
-
-# Graal's builder must not need a writable home: relocate_polyglot_cache routes the only
-# known Truffle builder cache to the declared intermediate TreeArtifact. Git Bash on Windows
-# does not provide POSIX directory permissions, so retain a normal temporary HOME there while
-# still verifying the action contract below.
-if [[ "$(uname -s)" != MINGW* ]]; then
-    chmod u-w "$readonly_home"
-fi
-
-env -u GRAALVM_HOME -u JAVA_HOME "$bazel_command" clean --expunge
-env -u GRAALVM_HOME -u JAVA_HOME \
-    "$bazel_command" build --action_env=HOME="$readonly_home" //sample
+# Git Bash must pass Bazel labels and aquery expressions verbatim.
+export MSYS2_ARG_CONV_EXCL='*'
+env -u GRAALVM_HOME -u JAVA_HOME "$bazel_command" build //sample
 
 action="$(env -u GRAALVM_HOME -u JAVA_HOME \
-    "$bazel_command" aquery --action_env=HOME="$readonly_home" \
-        'mnemonic("NativeImage", //sample:main-native)' --output=text)"
+    "$bazel_command" aquery 'mnemonic("NativeImage", //sample:main-native)' --output=text)"
 
 require() {
     if ! grep -Fq -- "$1" <<<"$action"; then
@@ -43,10 +27,10 @@ reject() {
 require "sample/configuration/reflect-config.json"
 require "-H:ConfigurationFileDirectories=sample/configuration"
 require "main-native.ni_tmp/polyglot-resources"
-require "main-native_cc_deps/libnative_support.a"
+require "main-native_cc_deps/"
 require "external/rules_graalvm++graalvm"
-require "cc_wrapper.sh"
-require "HOME=$readonly_home"
+require "--native-compiler-path="
+require "-J-Duser.home=sample/Main.java"
 reject "GRAALVM_HOME"
 reject "ConfigurationFileDirectories=/"
 reject "ConfigurationFileDirectories=../"

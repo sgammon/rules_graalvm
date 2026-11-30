@@ -411,7 +411,7 @@ jobs:
             action: run
             directory: "./example/integration_tests/layers"
             labs: true
-            skip: ${{ contains(inputs.runner, 'windows') || contains(inputs.runner, 'macos') }}
+            skip: ${{ contains(inputs.runner, 'windows') || contains(inputs.runner, 'intel') }}
 
           # Test: Custom URL (Early Adopter pathway)
           # Exercises `url_per_platform` / `sha256_per_platform` / `strip_prefix_per_platform`

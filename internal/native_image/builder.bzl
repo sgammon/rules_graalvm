@@ -277,6 +277,8 @@ def _configure_cc_deps(ctx, args, direct_inputs):
             library_name = archive.basename
             library_name = library_name[len("lib"):-len(".a")]
             args.add(library_name, format = "-H:NativeLinkerOption=-l%s")
+        elif ctx.target_platform_has_constraint(ctx.attr._windows_constraint[platform_common.ConstraintValueInfo]):
+            args.add(archive.basename, format = "-H:NativeLinkerOption=%s")
         else:
             # GNU ld supports exact archive selection. All archives share the same search_dir,
             # so a single -H:CLibraryPath entry below covers every -l:<filename> option.
