@@ -193,19 +193,25 @@ def _layer_import_impl(ctx):
             suffix = ".dll"
         stem = archive.basename[:-4]
         basename = (stem if stem.startswith("lib") else "lib" + stem) + suffix
-    if "/" in basename or "\\" in basename or basename in [".", ".."]:
-        fail("library_name must be a basename")
-    library = ctx.actions.declare_file(ctx.label.name + "/" + basename)
+    extracted = []
+    names = [basename] + ctx.attr.embedded_libraries
+    if len(depset(names).to_list()) != len(names):
+        fail("Each embedded library must have a unique basename")
+    for name in names:
+        if not name or "/" in name or "\\" in name or name in [".", ".."]:
+            fail("Embedded libraries must be identified by basename")
+        extracted.append(ctx.actions.declare_file(ctx.label.name + "/" + name))
+    library = extracted[0]
     ctx.actions.run(
         executable = ctx.executable._extract,
         inputs = [archive],
-        outputs = [library],
-        arguments = [archive.path, library.path],
+        outputs = extracted,
+        arguments = [archive.path] + [file.path for file in extracted],
         mnemonic = "ExtractNativeImageLayerLibrary",
     )
-    libraries = depset([library] + ctx.files.runtime_libraries, transitive = [parent.transitive_shared_libs] if parent else [])
+    libraries = depset(extracted + ctx.files.runtime_libraries, transitive = [parent.transitive_shared_libs] if parent else [])
     return [
-        DefaultInfo(files = depset([archive, library]), runfiles = ctx.runfiles(transitive_files = libraries)),
+        DefaultInfo(files = depset([archive] + extracted), runfiles = ctx.runfiles(transitive_files = libraries)),
         OutputGroupInfo(layer_bundle = depset([archive]), runtime_libraries = libraries),
         NativeImageLayerInfo(
             layer_file = archive,
@@ -227,6 +233,7 @@ native_image_layer_import = rule(
         "classpath": attr.label_list(allow_files = [".jar"]),
         "modulepath": attr.label_list(allow_files = [".jar"]),
         "runtime_libraries": attr.label_list(allow_files = True),
+        "embedded_libraries": attr.string_list(doc = "Additional library basenames to extract from a self-contained intermediate bundle for runtime staging."),
         "library_name": attr.string(doc = "Embedded library basename when it differs from the archive stem and platform suffix."),
         "_extract": attr.label(default = Label("//internal/native_image:extract_layer_library"), cfg = "exec", executable = True),
         "_macos": attr.label(default = "@platforms//os:macos"),
