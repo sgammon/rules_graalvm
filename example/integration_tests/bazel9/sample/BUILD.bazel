@@ -1,3 +1,4 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
 load(
     "@rules_graalvm//graalvm:defs.bzl",
     "native_image",
@@ -17,9 +18,27 @@ java_binary(
     ],
 )
 
+cc_library(
+    name = "native_support",
+    srcs = ["native_support.c"],
+    linkstatic = True,
+)
+
+filegroup(
+    name = "configuration",
+    srcs = ["configuration/reflect-config.json"],
+)
+
 native_image(
     name = "main-native",
+    # An ordinary input file cannot serve as a writable JVM user home on any OS.
+    additional_inputs = ["Main.java"],
+    cc_deps = [":native_support"],
+    configuration_file_directories = [":configuration"],
+    emit_intermediate_dir = True,
+    extra_args = ["-J-Duser.home=$(execpath :Main.java)"],
     main_class = "Main",
+    relocate_polyglot_cache = True,
     deps = [":java"],
 )
 
