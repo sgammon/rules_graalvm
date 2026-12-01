@@ -410,7 +410,9 @@ native_image(
 ```
 
 Match the producer's GraalVM, OS, architecture and jar contents. Supply module
-jars through `modulepath`. Set `parent` for an intermediate bundle and
-`runtime_libraries` for additional native dependencies. The import extracts the
-runtime library from the archive. Set `library_name` to its embedded basename
-if the archive was renamed.
+jars through `modulepath`. Set `parent` to inherit an earlier import's classpath
+and runtime libraries. For a self-contained intermediate bundle, supply all
+producer jars and list its embedded ancestor libraries in `embedded_libraries`
+(for example, `["libbase.so"]` on Linux). Use `runtime_libraries` for additional
+native dependencies distributed separately. If the archive was renamed, set
+`library_name` to the embedded layer library's basename.
