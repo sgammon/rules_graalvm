@@ -8,6 +8,7 @@ load(
     "@bazel_skylib//lib:paths.bzl",
     "paths",
 )
+load("@bazel_skylib//lib:shell.bzl", "shell")
 load(
     "@bazel_tools//tools/build_defs/cc:action_names.bzl",
     "CPP_LINK_DYNAMIC_LIBRARY_ACTION_NAME",
@@ -122,6 +123,25 @@ def resolve_cc_toolchain(ctx, transitive_inputs, *, is_windows):
 
     # seal paths with hack above
     env["PATH"] = ctx.configuration.host_path_separator.join(paths)
+
+    if getattr(ctx.attr, "cc_toolchain_flags", False):
+        if is_windows:
+            fail("cc_toolchain_flags requires a Unix C toolchain")
+        flags = []
+        for action, variables in [(C_COMPILE_ACTION_NAME, compile_variables), (CPP_LINK_EXECUTABLE_ACTION_NAME, link_variables)]:
+            flags.extend(cc_common.get_memory_inefficient_command_line(
+                feature_configuration = feature_configuration,
+                action_name = action,
+                variables = variables,
+            ))
+        driver = ctx.file._native_compiler_driver
+        transitive_inputs.append(depset([driver]))
+
+        # Graal checks the compiler option for exact equality across all layers.
+        env["RULES_GRAALVM_CC_DRIVER"] = driver.path
+        env["RULES_GRAALVM_CC"] = c_compiler_path
+        env["RULES_GRAALVM_CC_FLAGS"] = " ".join([shell.quote(flag) for flag in flags])
+        c_compiler_path = driver.path
 
     return struct(
         c_compiler_path = c_compiler_path,

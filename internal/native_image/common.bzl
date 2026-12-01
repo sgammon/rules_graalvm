@@ -137,6 +137,7 @@ _NATIVE_IMAGE_ATTRS = {
     "check_toolchains": attr.bool(
         default = True,
     ),
+    "cc_toolchain_flags": attr.bool(doc = "Pass the resolved Unix C toolchain flags to the native compiler."),
     "c_compiler_option": attr.string_list(
         mandatory = False,
     ),
@@ -278,6 +279,7 @@ _NATIVE_IMAGE_ATTRS = {
         mandatory = False,
         default = [],
     ),
+    "_native_compiler_driver": attr.label(default = Label("//internal/native_image:native_compiler.sh"), allow_single_file = True),
     "_cc_toolchain": attr.label(
         default = Label(_BAZEL_CURRENT_CPP_TOOLCHAIN),
     ),

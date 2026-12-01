@@ -97,6 +97,7 @@ def native_image_layer(
         native_image_settings = [_DEFAULT_NATIVE_IMAGE_SETTINGS],
         resource_configuration = None,
         proxy_configuration = None,
+        cc_toolchain_flags = False,
         **kwargs):
     """Builds a GraalVM Native Image layer (`.nil`) for composition with `native_image`.
 
@@ -131,6 +132,7 @@ def native_image_layer(
             Accepted values map to `native-image -O<value>`: `0` (no optimization), `b` (fast build), `s` (size),
             `1`, `2`, or `3`; an empty string passes no flag.
         static_zlib: `cc_library` / `cc_import` target providing a static zlib (Linux only).
+        cc_toolchain_flags: Pass the selected Unix C toolchain compile and link flags to Native Image.
         c_compiler_option: Extra C compiler options.
         native_linker_option: Extra linker options forwarded as `-H:NativeLinkerOption=<value>`. Each entry produces one flag.
         cc_deps: `cc_library` / `cc_import` targets whose static archives should be linked into the layer. Use this to satisfy `@CFunction` / JNI references defined in companion Rust / C / C++ libraries — typical case: `rust_static_library` outputs whose Rust functions back the layer's Java-side `@CFunction` declarations.
@@ -167,6 +169,7 @@ def native_image_layer(
         check_toolchains = check_toolchains,
         static_zlib = static_zlib,
         c_compiler_option = c_compiler_option,
+        cc_toolchain_flags = cc_toolchain_flags,
         native_linker_option = native_linker_option,
         cc_deps = cc_deps,
         cc_deps_dynamic = cc_deps_dynamic,

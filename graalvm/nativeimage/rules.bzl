@@ -119,6 +119,7 @@ def native_image(
         use_apple_support = True,
         resolve_upstream_reachability_metadata = False,
         output_directory = False,
+        cc_toolchain_flags = False,
         **kwargs):
     """Generates and compiles a GraalVM native image from a Java library target.
 
@@ -145,6 +146,7 @@ def native_image(
         static_zlib: A cc_library or cc_import target that provides zlib as a static library.
             On Linux, this is used when Graal statically links zlib into the binary, e.g. with
             `-H:+StaticExecutableWithDynamicLibC`.
+        cc_toolchain_flags: Pass the selected Unix C toolchain compile and link flags to Native Image.
         c_compiler_option: Extra C compiler options to pass through `native-image`. No default; optional.
         native_linker_option: Extra linker options forwarded as `-H:NativeLinkerOption=<value>`. Each entry produces one flag; use for `-Wl,...` directives or explicit `-l<name>`. No default; optional.
         cc_deps: `cc_library` / `cc_import` targets whose static archives should be linked into the produced image. The rule extracts each archive (preferring PIC), stages it as an action input, and emits a matching `-H:NativeLinkerOption=<archive>` flag. Use this to satisfy `@CFunction` / JNI references defined in companion Rust / C / C++ libraries. No default; optional.
@@ -227,6 +229,7 @@ def native_image(
         check_toolchains = check_toolchains,
         static_zlib = static_zlib,
         c_compiler_option = c_compiler_option,
+        cc_toolchain_flags = cc_toolchain_flags,
         native_linker_option = native_linker_option,
         cc_deps = cc_deps,
         cc_deps_dynamic = cc_deps_dynamic,
