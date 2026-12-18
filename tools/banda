@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Pin the native Bazel client and server together. Keep Bazelisk for upstream tests.
+set -euo pipefail
+version=9.3.3
+preview=trufflestar.4
+launcher=$(command -v bazelisk || command -v bazel) || { echo "Install Bazelisk to run Banda." >&2; exit 1; }
+case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64)
+    platform=linux-x86_64
+    sha=58fefe25a874cbe651d789e3f835f5a0eb5c6f7bd500730079eb6f524340ef5d
+    if ldd --version 2>&1 | grep -qi musl || [[ -e /lib/ld-musl-x86_64.so.1 && ! -e /lib64/ld-linux-x86-64.so.2 ]]; then
+      platform=linux-x86_64-musl
+      sha=057982273f342d06caa47562b415b37a259f98d3fa1c66a4d31c38cc6b6565f9
+    fi ;;
+  Linux-aarch64)
+    platform=linux-arm64
+    sha=3160e45a9b279e931e080613079d1de2f23f6606acdc59434ee865561e418a87 ;;
+  Darwin-arm64)
+    platform=darwin-arm64
+    sha=23a85e8c90370f98e914b3e51d27045ebbae9c4e67dd4c58ab8bcb21a98a0a6b ;;
+  *) exec "$launcher" "$@" ;;
+esac
+
+# Separate the preview from stock Bazel and from other previews of the same version.
+export USE_BAZEL_VERSION="$version"
+export BAZELISK_HOME="${BANDA_CACHE:-${BAZELISK_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/bazelisk}/banda}/$preview/$platform"
+unset BAZELISK_HOME_LINUX BAZELISK_HOME_DARWIN BAZELISK_BASE_URL
+export BAZELISK_FORMAT_URL="https://github.com/elide-dev/banda/releases/download/v%v-$preview/bazel-%v-trufflestar-native-$platform"
+export BAZELISK_VERIFY_SHA256="$sha"
+exec "$launcher" "$@"
