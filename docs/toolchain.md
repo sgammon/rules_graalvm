@@ -89,3 +89,13 @@ build --tool_java_runtime_version=graalvm_25
 
 The compiler only matches when `--java_language_version` equals the `java_version` of the GraalVM repository, so
 registering it does not affect builds that target other Java versions. See `example/integration_tests/java-toolchain-25` for a complete sample.
+
+## Local SDK
+
+For host-only development, set `local_home = "/opt/graalvm"` in the
+`gvm.graalvm` tag alongside the matching `version` and `java_version`.
+Use the directory containing bin/java, bin/javac and bin/native-image
+(Contents/Home on macOS). Omit platforms or use `platforms = ["host"]`.
+Bazel links the installed files. Keep this machine-specific setting out of
+shared builds and use pinned downloads for remote execution. Do not combine
+it with downloads, component installation or setup actions.

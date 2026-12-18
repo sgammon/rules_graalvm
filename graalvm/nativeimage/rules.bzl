@@ -37,7 +37,7 @@ _EXEUCTABLE_NAME_CONDITION = select({
 def _directory_implementation(ctx):
     return _graal_binary_implementation(ctx, output_directory = True)
 
-def _image_rule(implementation, executable):
+def _image_rule(implementation, executable, test = False):
     return rule(
         implementation = implementation,
         attrs = dicts.add(_NATIVE_IMAGE_ATTRS, **{
@@ -54,6 +54,7 @@ def _image_rule(implementation, executable):
             ),
         }),
         executable = executable,
+        test = test,
         fragments = [
             "apple",
             "cpp",
@@ -68,6 +69,7 @@ def _image_rule(implementation, executable):
     )
 
 _native_image = _image_rule(_graal_binary_implementation, executable = True)
+_native_image_test = _image_rule(_graal_binary_implementation, executable = True, test = True)
 _native_archive = _image_rule(_graal_binary_implementation, executable = False)
 _native_image_directory = _image_rule(_directory_implementation, executable = False)
 
@@ -128,6 +130,11 @@ def native_image(
         llvm_tools = [],
         llvm_backend = "",
         gc = "",
+        reflection_configurations = [],
+        jni_configurations = [],
+        serialization_configurations = [],
+        proxy_configurations = [],
+        resource_configurations = [],
         march = "",
         **kwargs):
     """Generates and compiles a GraalVM native image from a Java library target.
@@ -195,16 +202,28 @@ def native_image(
         llvm_tools: Execution-platform files including opt and the LLVM runtime libraries.
         llvm_backend: Select llvm or bitcode with the Elide LLVM overlay.
         gc: Native Image garbage collector, for example shenandoah.
+        reflection_configurations: Additional reflection configuration files or filegroups.
+        jni_configurations: Additional JNI configuration files or filegroups.
+        serialization_configurations: Additional serialization configuration files or filegroups.
+        proxy_configurations: Additional proxy configuration files or filegroups.
+        resource_configurations: Additional resource configuration files or filegroups.
         march: Native Image CPU target. Cosmo defaults to compatibility.
         **kwargs: Extra keyword arguments are passed to the underlying `native_image` rule.
     """
 
+    as_test = kwargs.pop("_as_test", False)
+    if as_test and (static_library or shared_library or output_directory):
+        fail("native_image_test requires an executable image")
     _validate_layers(layers, name)
 
     if executable_name == None:
         executable_name = "%target%" if static_library else _EXEUCTABLE_NAME_CONDITION
+    if output_directory and (emit_cc_info or extra_headers):
+        fail("output_directory packages all files together. Omit emit_cc_info and extra_headers or use a library target.")
+    if emit_cc_info and not (shared_library or static_library):
+        fail("emit_cc_info requires shared_library or static_library")
     if emit_cc_info == None:
-        emit_cc_info = static_library or bool(extra_headers)
+        emit_cc_info = (static_library and not output_directory) or bool(extra_headers)
     elif extra_headers and not emit_cc_info:
         fail("extra_headers requires emit_cc_info = True")
     if static_library and (shared_library or main_class or layers or cc_deps_dynamic):
@@ -233,7 +252,13 @@ def native_image(
         )
         deps = deps + [":%s.reachability" % name]
 
-    image_rule = _native_image_directory if output_directory else (_native_archive if static_library else _native_image)
+    image_rule = _native_image
+    if output_directory:
+        image_rule = _native_image_directory
+    elif static_library:
+        image_rule = _native_archive
+    elif as_test:
+        image_rule = _native_image_test
     image_rule(
         name = name,
         deps = deps,
@@ -254,6 +279,11 @@ def native_image(
         llvm_tools = llvm_tools,
         llvm_backend = llvm_backend,
         gc = gc,
+        reflection_configurations = reflection_configurations,
+        jni_configurations = jni_configurations,
+        serialization_configurations = serialization_configurations,
+        proxy_configurations = proxy_configurations,
+        resource_configurations = resource_configurations,
         march = march,
         data = data,
         additional_inputs = additional_inputs,
@@ -281,3 +311,29 @@ def native_image(
         use_apple_support = use_apple_support,
         **kwargs
     )
+
+def native_image_test(name, deps, main_class, **kwargs):
+    """Run a native main method as a Bazel test. A nonzero exit fails the test.
+
+    Args:
+        name: Test target name.
+        deps: Java libraries containing the test and its dependencies.
+        main_class: Fully qualified class containing the main method.
+        **kwargs: Native Image and Bazel test attributes, such as size and timeout.
+    """
+    kwargs["testonly"] = True
+    native_image(name = name, deps = deps, main_class = main_class, _as_test = True, **kwargs)
+
+def native_image_shared_library(name, deps, **kwargs):
+    """Build a shared library with CcInfo for Java code exporting C entry points.
+
+    Args:
+        name: Library target name.
+        deps: Java libraries containing the exported entry points.
+        **kwargs: Native Image attributes. Set emit_cc_info to False for a library without C headers.
+    """
+    if "shared_library" in kwargs:
+        fail("native_image_shared_library already selects shared_library = True")
+    if "emit_cc_info" not in kwargs:
+        kwargs["emit_cc_info"] = not kwargs.get("output_directory", False)
+    native_image(name = name, deps = deps, shared_library = True, **kwargs)

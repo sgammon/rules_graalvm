@@ -18,6 +18,7 @@ load(
     "//graalvm:defs.bzl",
     "native_image",
     "native_image_layer",
+    "native_image_settings",
 )
 
 # Helper target tags — `manual` excludes these from wildcard builds like `//tests/...` because
@@ -515,6 +516,24 @@ def _test_elide_cosmo(name):
 def _cosmo_impl(env, target):
     env.expect.that_target(target).action_named("NativeImage").contains_at_least_args(["--libc=cosmo", "-march=compatibility", "--gc=serial"])
 
+def _test_configuration_lists(name):
+    native_image_settings(name = name + "_settings", gc = "serial", march = "native")
+    java_library(name = name + "_java", srcs = ["Main.java"])
+    native_image(
+        name = name + "_native",
+        main_class = "Main",
+        deps = [":" + name + "_java"],
+        tags = _HELPER_TAGS,
+        native_image_settings = [":" + name + "_settings"],
+        march = "compatibility",
+        reflection_configuration = "configuration/a/reflect-config.json",
+        reflection_configurations = ["configuration/a/reflect-config.json", "configuration/b/reachability-metadata.json"],
+    )
+    analysis_test(name = name, impl = _configuration_lists_impl, target = name + "_native", attr_values = _ANALYSIS_TEST_ATTRS)
+
+def _configuration_lists_impl(env, target):
+    env.expect.that_target(target).action_named("NativeImage").contains_at_least_args(["--gc=serial", "-march=compatibility", "-H:ReflectionConfigurationFiles=tests/analysis/nativeimage/configuration/a/reflect-config.json,tests/analysis/nativeimage/configuration/b/reachability-metadata.json"])
+
 ## Exports.
 def rules_graalvm_nativeimage_testsuite(name):
     test_suite(
@@ -523,6 +542,7 @@ def rules_graalvm_nativeimage_testsuite(name):
             _test_gvm_modern_nativeimage,
             _test_shared_library_compatibility,
             _test_shared_exports,
+            _test_configuration_lists,
             _test_elide_archive,
             _test_elide_cosmo,
             _test_native_image_configuration_file_directories,

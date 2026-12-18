@@ -1,6 +1,6 @@
 load(
     "@rules_graalvm//graalvm:defs.bzl",
-    "native_image",
+    "native_image_shared_library",
 )
 load("@rules_java//java:java_library.bzl", "java_library")
 
@@ -9,9 +9,8 @@ java_library(
     srcs = ["Main.java"],
 )
 
-native_image(
+native_image_shared_library(
     name = "lib-native",
-    shared_library = True,
     deps = [":java"],
 )
 

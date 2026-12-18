@@ -77,14 +77,17 @@ _NATIVE_IMAGE_ATTRS = {
     "include_resources": attr.string(
         mandatory = False,
     ),
+    "reflection_configurations": attr.label_list(allow_files = True),
     "reflection_configuration": attr.label(
         mandatory = False,
         allow_single_file = True,
     ),
+    "jni_configurations": attr.label_list(allow_files = True),
     "jni_configuration": attr.label(
         mandatory = False,
         allow_single_file = True,
     ),
+    "serialization_configurations": attr.label_list(allow_files = True),
     "serialization_configuration": attr.label(
         mandatory = False,
         allow_single_file = True,
@@ -273,10 +276,12 @@ _NATIVE_IMAGE_ATTRS = {
         allow_files = True,
         mandatory = False,
     ),
+    "resource_configurations": attr.label_list(allow_files = True),
     "resource_configuration": attr.label(
         mandatory = False,
         allow_single_file = True,
     ),
+    "proxy_configurations": attr.label_list(allow_files = True),
     "proxy_configuration": attr.label(
         mandatory = False,
         allow_single_file = True,

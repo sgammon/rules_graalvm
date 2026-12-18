@@ -27,6 +27,7 @@ def graalvm_repository(
         strip_prefix_per_platform = None,
         maven_resource_bundle = None,
         maven_resource_bundle_sha256 = None,
+        local_home = None,
         **kwargs):
     """Declare a GraalVM distribution repository, and optionally a Java toolchain to match.
 
@@ -89,10 +90,13 @@ def graalvm_repository(
           future component-from-Maven resolution path.
         maven_resource_bundle_sha256: SHA-256 of the `maven_resource_bundle` archive. Only valid
           together with `maven_resource_bundle`; makes the bundle download hermetic + hash-locked.
+        local_home: Absolute path to a host SDK. Incompatible with downloads and setup actions.
         **kwargs: Passed to the underlying bindist repository rule.
     """
 
     forwarded = dict(kwargs)
+    if local_home:
+        forwarded["local_home"] = local_home
     if url != None:
         forwarded["url"] = url
     if urls != None:

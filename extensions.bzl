@@ -43,6 +43,8 @@ def _gvm_impl(mctx):
         # Forward the custom-URL attrs only when set. They are mutually exclusive with map-based
         # resolution; passing empty strings through would trigger the custom-URL branch in the
         # underlying rule.
+        if selected.local_home:
+            kwargs["local_home"] = selected.local_home
         if selected.url:
             kwargs["url"] = selected.url
         if selected.urls:
@@ -92,6 +94,7 @@ Use `["host"]` to generate only the host-platform toolchain, or an explicit subs
 `["linux-x64", "linux-aarch64"]` for a narrow / pure-RBE setup. The `"host"` and `"all"`
 sentinels may not be combined with explicit platform keys.""",
     ),
+    "local_home": attr.string(doc = "Absolute host GraalVM home for local development."),
     "url": attr.string(
         mandatory = False,
         doc = "Custom download URL for an Early Adopter / nightly / dev build. Bypasses the bindist map.",
@@ -182,6 +185,7 @@ def _reachability_metadata_impl(module_ctx):
     return None
 
 _reachability_repository = tag_class(attrs = {
+    "local_home": attr.string(doc = "Absolute host GraalVM home for local development."),
     "url": attr.string(mandatory = False, doc = "Archive URL of the metadata snapshot; defaults to the pinned release."),
     "integrity": attr.string(mandatory = False, doc = "Subresource integrity of the archive; defaults to the pinned release."),
 })

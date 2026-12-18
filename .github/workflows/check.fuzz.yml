@@ -1,0 +1,36 @@
+---
+name: Fuzz release metadata
+"on":
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - "tools/scripts/*.py"
+      - "tools/scripts/fuzz-requirements.txt"
+      - ".github/workflows/check.fuzz.yml"
+
+concurrency:
+  group: fuzz-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Run Atheris on checksums and SDK names
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --only-binary=:all: --require-hashes -r tools/scripts/fuzz-requirements.txt
+          corpus=$(mktemp -d)
+          printf '%064d  graalvm-ce-25.7.0-elide.8-linux-amd64.tar.gz' 0 > "$corpus/checksum"
+          printf 'graalvm-community-jdk-25i1-25.0.2_linux-x64_bin.tar.gz' > "$corpus/archive"
+          python tools/scripts/fuzz_release.py -max_total_time=30 -max_len=512 "$corpus"

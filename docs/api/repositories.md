@@ -13,7 +13,7 @@ graalvm_repository(<a href="#graalvm_repository-version">version</a>, <a href="#
                    <a href="#graalvm_repository-target_compatible_with">target_compatible_with</a>, <a href="#graalvm_repository-components">components</a>, <a href="#graalvm_repository-setup_actions">setup_actions</a>, <a href="#graalvm_repository-register_all">register_all</a>, <a href="#graalvm_repository-platforms">platforms</a>, <a href="#graalvm_repository-url">url</a>,
                    <a href="#graalvm_repository-urls">urls</a>, <a href="#graalvm_repository-strip_prefix">strip_prefix</a>, <a href="#graalvm_repository-sha256">sha256</a>, <a href="#graalvm_repository-url_per_platform">url_per_platform</a>, <a href="#graalvm_repository-sha256_per_platform">sha256_per_platform</a>,
                    <a href="#graalvm_repository-strip_prefix_per_platform">strip_prefix_per_platform</a>, <a href="#graalvm_repository-maven_resource_bundle">maven_resource_bundle</a>, <a href="#graalvm_repository-maven_resource_bundle_sha256">maven_resource_bundle_sha256</a>,
-                   <a href="#graalvm_repository-kwargs">**kwargs</a>)
+                   <a href="#graalvm_repository-local_home">local_home</a>, <a href="#graalvm_repository-kwargs">**kwargs</a>)
 </pre>
 
 Declare a GraalVM distribution repository, and optionally a Java toolchain to match.
@@ -69,4 +69,5 @@ Constraints:
 | <a id="graalvm_repository-strip_prefix_per_platform"></a>strip_prefix_per_platform |  Dict of per-platform strip prefixes, same keys.   |  `None` |
 | <a id="graalvm_repository-maven_resource_bundle"></a>maven_resource_bundle |  Optional URL of a GraalVM Maven resource bundle to associate with a custom toolchain. Only valid together with `url` / `urls` / `url_per_platform`; fails analysis if set on a map-resolved distribution. Downloaded + extracted under `maven-bundle/` and exposed as the repo's `maven_resource_bundle` filegroup, for a future component-from-Maven resolution path.   |  `None` |
 | <a id="graalvm_repository-maven_resource_bundle_sha256"></a>maven_resource_bundle_sha256 |  SHA-256 of the `maven_resource_bundle` archive. Only valid together with `maven_resource_bundle`; makes the bundle download hermetic + hash-locked.   |  `None` |
+| <a id="graalvm_repository-local_home"></a>local_home |  Absolute path to a host SDK. Incompatible with downloads and setup actions.   |  `None` |
 | <a id="graalvm_repository-kwargs"></a>kwargs |  Passed to the underlying bindist repository rule.   |  none |
