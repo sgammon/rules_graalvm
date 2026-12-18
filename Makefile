@@ -28,7 +28,7 @@ RM ?= $(shell which rm)
 GIT ?= $(shell which git)
 PNPM ?= $(shell which pnpm)
 CHMOD ?= $(shell which chmod)
-BAZEL ?= $(shell which bazel)
+BAZEL ?= ./tools/banda
 MKDIR ?= $(shell which mkdir)
 YAMLLINT ?= $(shell which yamllint)
 

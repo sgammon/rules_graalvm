@@ -169,16 +169,16 @@ jobs:
       - name: "Build: Project"
         continue-on-error: ${{ inputs.labs }}
         shell: bash
-        run: bazel build --config=ci ${{ inputs.flags }} "//example/native"
+        run: ./tools/banda build --config=ci ${{ inputs.flags }} "//example/native"
       - name: "Linux analysis and unit tests"
         if: inputs.tests && runner.os == 'Linux' && inputs.coverage == false
         shell: bash
-        run: bazel test --config=ci ${{ inputs.flags }} "//tests/..."
+        run: ./tools/banda test --config=ci ${{ inputs.flags }} "//tests/..."
       - name: "Testsuite"
         continue-on-error: ${{ inputs.labs }}
         if: inputs.coverage
         shell: bash
-        run: bazel coverage --config=ci ${{ inputs.flags }} "//tools/..." "//tests/..." "//.aspect/..."
+        run: ./tools/banda coverage --config=ci ${{ inputs.flags }} "//tools/..." "//tests/..." "//.aspect/..."
       - name: "Report: Coverage"
         uses: codecov/codecov-action@7f8b4b4bde536c465e797be725718b88c5d95e0e # v5.1.1
         if: inputs.coverage
