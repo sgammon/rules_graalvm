@@ -128,7 +128,7 @@ jobs:
     continue-on-error: ${{ inputs.labs }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@0080882f6c36860b6ba35c610c98ce87d4e2f26f # v2.10.2
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           disable-sudo: true
           egress-policy: block
@@ -169,6 +169,10 @@ jobs:
         continue-on-error: ${{ inputs.labs }}
         shell: bash
         run: bazel build --config=ci ${{ inputs.flags }} "//example/native"
+      - name: "Linux analysis and unit tests"
+        if: inputs.tests && runner.os == 'Linux' && inputs.coverage == false
+        shell: bash
+        run: bazel test --config=ci ${{ inputs.flags }} "//tests/..."
       - name: "Testsuite"
         continue-on-error: ${{ inputs.labs }}
         if: inputs.coverage
@@ -432,7 +436,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@0080882f6c36860b6ba35c610c98ce87d4e2f26f # v2.10.2
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           disable-sudo: true
           egress-policy: block
@@ -494,7 +498,7 @@ jobs:
     if: inputs.main && (inputs.runner == '' || contains(inputs.runner, 'ubuntu'))
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@0080882f6c36860b6ba35c610c98ce87d4e2f26f # v2.10.2
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           disable-sudo: true
           egress-policy: block
@@ -545,7 +549,7 @@ jobs:
     if: inputs.main
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@0080882f6c36860b6ba35c610c98ce87d4e2f26f # v2.10.2
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           disable-sudo: true
           egress-policy: block
