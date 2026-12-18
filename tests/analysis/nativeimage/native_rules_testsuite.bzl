@@ -191,12 +191,34 @@ def _test_native_image_rejects_noncanonical_macos_static_archive(name):
         impl = _test_native_image_rejects_noncanonical_macos_static_archive_impl,
         target = "%s_native" % name,
         expect_failure = True,
-        attr_values = _ANALYSIS_TEST_ATTRS,
+        attr_values = _ANALYSIS_TEST_ATTRS | {"target_compatible_with": ["@platforms//os:macos"]},
     )
 
 def _test_native_image_rejects_noncanonical_macos_static_archive_impl(env, target):
     env.expect.that_target(target).failures().contains_predicate(
         matching.contains("canonical lib<name>.a filename"),
+    )
+
+# GNU ld must select the actual archive even when it lacks the lib prefix.
+def _test_linux_static_archive(name):
+    java_library(name = name + "_java", srcs = ["Main.java"])
+    native_image(
+        name = name + "_native",
+        main_class = "Main",
+        deps = [":" + name + "_java"],
+        cc_deps = [":noncanonical_static_archive"],
+        tags = _HELPER_TAGS,
+    )
+    analysis_test(
+        name = name,
+        impl = _test_linux_static_archive_impl,
+        target = name + "_native",
+        attr_values = _ANALYSIS_TEST_ATTRS | {"target_compatible_with": ["@platforms//os:linux"]},
+    )
+
+def _test_linux_static_archive_impl(env, target):
+    env.expect.that_target(target).action_named("NativeImage").contains_at_least_args(
+        ["-H:NativeLinkerOption=-l:foo.a"],
     )
 
 # Test: `native_image_layer_smoke`
@@ -469,6 +491,7 @@ def rules_graalvm_nativeimage_testsuite(name):
             _test_native_image_configuration_file_directories_empty,
             _test_native_image_configuration_file_directories_mixed,
             _test_native_image_rejects_noncanonical_macos_static_archive,
+            _test_linux_static_archive,
             _test_native_image_layer_smoke,
             _test_native_image_layer_with_directives,
             _test_native_image_consumes_layer,
