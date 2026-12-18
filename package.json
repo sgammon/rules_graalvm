@@ -20,11 +20,11 @@
     "**/*": "prettier --write --ignore-unknown"
   },
   "devDependencies": {
-    "@commitlint/cli": "19.6.1",
-    "@commitlint/config-conventional": "19.6.0",
+    "@commitlint/cli": "19.8.1",
+    "@commitlint/config-conventional": "19.8.1",
     "husky": "9.1.7",
-    "lint-staged": "15.2.11",
-    "prettier": "3.4.2",
-    "prettier-plugin-java": "2.6.5"
+    "lint-staged": "15.5.2",
+    "prettier": "3.10.3",
+    "prettier-plugin-java": "2.12.0"
   }
 }

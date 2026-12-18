@@ -14,14 +14,16 @@ name: Release
         type: string
 
 permissions:
-  id-token: write
-  attestations: write
-  contents: write
+  contents: read
 
 jobs:
   release:
     name: "Release: GitHub"
-    uses: bazel-contrib/.github/.github/workflows/release_ruleset.yaml@v7.2.2
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: bazel-contrib/.github/.github/workflows/release_ruleset.yaml@9ed8d86404ac3214f80cfb02e49f44a1b28b17b0 # v7.2.2
     with:
       release_files: rules_graalvm-*.tar.gz
       prerelease: false
@@ -30,6 +32,10 @@ jobs:
   publish:
     name: "Release: BCR"
     needs: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/publish.yaml
     with:
       tag_name: ${{ inputs.tag_name || github.ref_name }}

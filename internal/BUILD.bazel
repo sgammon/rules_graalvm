@@ -8,7 +8,10 @@ package(default_visibility = [
 ])
 
 exports_files([
+    "argutil.bzl",
     "config.bzl",
+    "elide_7.bzl",
+    "elide_8.bzl",
     "deps.bzl",
     "graalvm_bindist.bzl",
     "graalvm_bindist_map.bzl",

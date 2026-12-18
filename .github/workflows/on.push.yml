@@ -12,6 +12,8 @@ name: "CI"
       - graalvm/**/*.*
       - internal/**/*.*
       - tools/**/*.*
+      - tests/**/*
+      - ".bazelversion"
       - "*.bzl"
       - "*.bazel"
 
@@ -28,12 +30,15 @@ permissions:
 
 jobs:
   dependency-graph:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
     name: "Dependency Graph"
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@0080882f6c36860b6ba35c610c98ce87d4e2f26f # v2.10.2
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: "Setup: Checkout"

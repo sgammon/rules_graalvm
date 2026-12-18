@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 236" role="img" aria-labelledby="title">
+<title id="title">Star dates of 64 current stargazers through 2026-12-18</title>
+<rect width="720" height="236" rx="12" fill="#101827"/>
+<g font-family="system-ui,sans-serif" font-size="13" fill="#d1ddeb">
+<text x="50" y="26" font-weight="bold">GitHub stars</text><text x="668" y="26" text-anchor="end">64 as of 2026-12-18</text>
+<path d="M50 188.0H668" stroke="#334155"/><text x="39" y="192.0" text-anchor="end">0</text>
+<path d="M50 152.0H668" stroke="#334155"/><text x="39" y="156.0" text-anchor="end">16</text>
+<path d="M50 116.0H668" stroke="#334155"/><text x="39" y="120.0" text-anchor="end">32</text>
+<path d="M50 80.0H668" stroke="#334155"/><text x="39" y="84.0" text-anchor="end">48</text>
+<path d="M50 44.0H668" stroke="#334155"/><text x="39" y="48.0" text-anchor="end">64</text>
+<text x="50.0" y="213" text-anchor="middle">2023</text>
+<text x="205.9" y="213" text-anchor="middle">2024</text>
+<text x="362.2" y="213" text-anchor="middle">2025</text>
+<text x="518.1" y="213" text-anchor="middle">2026</text>
+<path d="M50 188H145.7V185.8H145.7V183.5H145.7V181.2H145.7V179.0H146.1V176.8H146.1V174.5H150.4V172.2H152.5V170.0H157.2V167.8H159.8V165.5H160.6V163.2H165.7V161.0H174.3V158.8H175.1V156.5H177.7V154.2H186.2V152.0H193.5V149.8H205.0V147.5H206.3V145.2H206.7V143.0H206.7V140.8H206.7V138.5H206.7V136.2H206.7V134.0H207.6V131.8H208.9V129.5H208.9V127.2H209.3V125.0H211.4V122.8H217.0V120.5H217.4V118.2H219.1V116.0H226.8V113.8H229.4V111.5H232.4V109.2H238.3V107.0H245.2V104.8H250.7V102.5H252.0V100.2H252.0V98.0H252.4V95.8H256.7V93.5H267.4V91.2H269.1V89.0H293.0V86.8H319.9V84.5H330.2V82.2H352.0V80.0H383.6V77.8H385.3V75.5H397.2V73.2H416.0V71.0H431.0V68.8H434.4V66.5H463.4V64.2H466.0V62.0H512.5V59.8H517.7V57.5H525.8V55.2H551.4V53.0H589.8V50.8H609.5V48.5H632.1V46.2H657.7V44.0H668" stroke="#4de3c1" stroke-width="3" fill="none"/></g></svg>

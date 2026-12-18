@@ -26,8 +26,22 @@ public final class SysrootLauncher {
         List<String> command = new ArrayList<>();
         command.add(Path.of(args[0]).toAbsolutePath().toString());
         command.addAll(List.of(args).subList(2, args.length));
-        command.add("-H:CCompilerOption=--sysroot=" + Path.of(args[1]).toAbsolutePath());
-        Process process = new ProcessBuilder(command).inheritIO().start();
+        if (!args[1].isEmpty()) {
+            command.add("-H:CCompilerOption=--sysroot=" + Path.of(args[1]).toAbsolutePath());
+        }
+        String llvm = System.getenv("RULES_GRAALVM_LLVM_BIN");
+        if (llvm != null) {
+            command.add("-J-Dllvm.bin.dir=" + Path.of(llvm).toAbsolutePath());
+        }
+        ProcessBuilder builder = new ProcessBuilder(command);
+        String cosmo = System.getenv("RULES_GRAALVM_COSMO_BIN");
+        if (cosmo != null) {
+            String path = Path.of(cosmo).toAbsolutePath() + ":" + System.getenv("PATH");
+            builder.environment().put("PATH", path);
+            command.removeIf(arg -> arg.startsWith("-EPATH="));
+            command.add("-EPATH=" + path);
+        }
+        Process process = builder.inheritIO().start();
         System.exit(process.waitFor());
     }
 }

@@ -1,6 +1,7 @@
 "Unit tests for GraalVM distribution coordinate and version resolution."
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
+load("//graalvm:elide.bzl", "elide_release")
 load(
     "//internal:graalvm_bindist_map.bzl",
     "generate_distribution_coordinate",
@@ -77,9 +78,29 @@ def _version_pair_test_impl(ctx):
 
 version_pair_test = unittest.make(_version_pair_test_impl)
 
+def _elide_test_impl(ctx):
+    env = unittest.begin(ctx)
+    for sdk, js, python in [("7", "7.5", "7.5"), ("8", "8.5", "8.4")]:
+        prefix = "25.7.0-elide."
+        release = elide_release(prefix + sdk)
+        asserts.equals(env, prefix + sdk, release.versions["main"])
+        asserts.true(env, "org.graalvm.js:js-language:" + prefix + js in release.artifacts)
+        asserts.true(env, "org.graalvm.python:python-language:" + prefix + python in release.artifacts)
+        ids = [ga.split(":")[1] for ga in release.jars]
+        asserts.equals(env, len(ids), len({artifact: True for artifact in ids}))
+        for train, digest, deps in release.jars.values():
+            asserts.true(env, train in release.repos)
+            asserts.equals(env, 64, len(digest))
+            for dep in deps:
+                asserts.true(env, dep in ids, "Missing dependency " + dep)
+    return unittest.end(env)
+
+elide_test = unittest.make(_elide_test_impl)
+
 def bindist_testsuite(name):
     unittest.suite(
         name,
+        elide_test,
         coordinate_test,
         resolves_test,
         version_pair_test,
