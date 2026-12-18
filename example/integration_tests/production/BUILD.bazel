@@ -1,0 +1,95 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image", "native_image_layer", "native_junit_test")
+load("@rules_graalvm//graalvm:toolchain.bzl", "graalvm_engine")
+load("@rules_java//java:defs.bzl", "java_library")
+
+java_library(
+    name = "base",
+    srcs = ["Base.java"],
+)
+
+java_library(
+    name = "app",
+    srcs = ["Main.java"],
+    javacopts = ["-Xlint:all"],
+    deps = [":base"],
+)
+
+java_library(
+    name = "hosted",
+    srcs = ["Hosted.java"],
+    neverlink = True,
+)
+
+native_image_layer(
+    name = "libbase",
+    compact_sdk = True,
+    directives = ["package=base"],
+    isolated_build = True,
+    deps = [":base"],
+)
+
+native_image(
+    name = "layered",
+    compact_sdk = True,
+    layers = [":libbase"],
+    main_class = "app.Main",
+    deps = [":app"],
+)
+
+native_image(
+    name = "plain",
+    build_output_json = True,
+    build_report = True,
+    build_time_deps = [":hosted"],
+    builder_jvm_flags = ["-Dexample=1"],
+    compact_sdk = True,
+    isolated_build = True,
+    main_class = "app.Main",
+    march = "compatibility",
+    runtime_data = ["config.txt"],
+    runtime_jvm_flags = ["-Xmx128m"],
+    stamp = -1,
+    deps = [":app"],
+)
+
+java_library(
+    name = "tests",
+    testonly = True,
+    srcs = ["BaseTest.java"],
+    deps = [
+        ":base",
+        "@hamcrest//jar",
+        "@junit//jar",
+    ],
+)
+
+native_junit_test(
+    name = "unit",
+    size = "small",
+    test_classes = ["base.BaseTest"],
+    deps = [":tests"],
+)
+
+exports_files(
+    ["Base.java"],
+    visibility = ["//coverage:__pkg__"],
+)
+
+# Minimal scratch-container entry point. Requires static libc and zlib archives.
+native_image(
+    name = "static",
+    extra_args = ["--static"],
+    libc = "musl",
+    main_class = "app.Main",
+    march = "compatibility",
+    static_zlib = "@zlib//:zlib",
+    tags = ["manual"],
+    deps = [":app"],
+)
+
+graalvm_engine(
+    name = "example_engine",
+    component = "example",
+    jvm = "@graalvm//:jvm",
+    sdk = "@graalvm//:sdk",
+)

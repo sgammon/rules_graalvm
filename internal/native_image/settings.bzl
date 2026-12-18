@@ -27,6 +27,8 @@ _NativeImageInfo = provider(
     fields = [
         "gc",
         "march",
+        "builder_jvm_flags",
+        "runtime_jvm_flags",
         "opt",
         "libc",
         "compiler_backend",
@@ -74,6 +76,8 @@ def _gvm_nativeimage_settings(ctx):
     return _NativeImageInfo(
         gc = ctx.attr.gc,
         march = ctx.attr.march,
+        builder_jvm_flags = ctx.attr.builder_jvm_flags,
+        runtime_jvm_flags = ctx.attr.runtime_jvm_flags,
         opt = ctx.attr.opt,
         libc = ctx.attr.libc,
         compiler_backend = ctx.attr.compiler_backend,
@@ -97,6 +101,8 @@ _native_image_settings = rule(
     implementation = _gvm_nativeimage_settings,
     attrs = {
         "gc": attr.string(doc = "Native Image garbage collector, e.g. serial, G1 or shenandoah."),
+        "builder_jvm_flags": attr.string_list(doc = "Common JVM options for the Native Image builder."),
+        "runtime_jvm_flags": attr.string_list(doc = "Native runtime heap and stack defaults."),
         "march": attr.string(doc = "Native Image target CPU, e.g. compatibility or native."),
         "opt": attr.string(
             default = _DEFAULT_BUILD_OPT,

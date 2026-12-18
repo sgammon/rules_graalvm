@@ -7,6 +7,8 @@ GraalVMToolchainInfo = provider(
     doc = "Information about the GraalVM runtime and compiler.",
     fields = {
         "native_image_bin": "The `native-image` tool for this platform (executable; exec-configured).",
+        "native_image_files": "Optional reduced SDK for Native Image actions.",
+        "java_bin": "Java launcher for the tracing agent.",
         "gvm_files": "Filegroup of the full SDK installation (exec-configured). Back-compat; prefer `home`.",
         "home": "Target whose files are the SDK root for this platform (a runnable GraalVM home).",
         "jdk_runtime": "The `java_runtime` target for this platform (carries `JavaRuntimeInfo`).",
@@ -20,6 +22,9 @@ GraalVMToolchainInfo = provider(
 GraalVMEngineInfo = provider(
     doc = "Information about an installed GraalVM component or engine.",
     fields = [
+        "component",
+        "parent_toolchain",
+        "jvm",
         "language",
         "launcher",
     ],
@@ -29,6 +34,8 @@ def _gvm_toolchain_impl(ctx):
     toolchain_info = platform_common.ToolchainInfo(
         graalvm = GraalVMToolchainInfo(
             native_image_bin = ctx.attr.native_image_bin,
+            native_image_files = ctx.attr.native_image_files,
+            java_bin = ctx.attr.java_bin,
             gvm_files = ctx.attr.gvm_files,
             home = ctx.attr.home,
             jdk_runtime = ctx.attr.jdk_runtime,
@@ -44,9 +51,10 @@ def _gvm_engine_toolchain_impl(ctx):
     toolchain_info = platform_common.ToolchainInfo(
         graalvm = GraalVMEngineInfo(
             component = ctx.attr.component,
-            language = ctx.attr.language,
+            language = ctx.attr.language or ctx.attr.component,
+            jvm = ctx.attr.jvm,
             launcher = ctx.attr.launcher,
-            parent_toolchain = ctx.inputs.parent_toolchain,
+            parent_toolchain = ctx.attr.sdk,
         ),
     )
     return [toolchain_info]
@@ -75,6 +83,8 @@ The Native Image tool is used to build native binaries or shared libraries from 
 polyglot code.
 """,
         ),
+        "native_image_files": attr.label(cfg = "exec", allow_files = True),
+        "java_bin": attr.label(cfg = "exec", executable = True, allow_files = True),
         "gvm_files": attr.label(
             mandatory = True,
             allow_files = True,

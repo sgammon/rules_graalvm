@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Native Image build report</title>
+<style>
+  body { font: 1rem/1.5 system-ui; max-width: 60rem; margin: 3rem auto; padding: 0 2rem; color: #19344b }
+  h2 { color: #00665e; margin-top: 2rem }
+  table { border-collapse: collapse; width: 100% }
+  td, th { padding: .4rem; border-bottom: 1px solid #ddd; text-align: left; overflow-wrap: anywhere }
+  td { text-align: right; font-variant-numeric: tabular-nums }
+  pre { overflow: auto }
+</style>
+<h1>Native Image build report</h1>
+<main></main>
+<details open><summary>Compiler statistics (JSON)</summary><pre>{{statistics}}</pre></details>
+<script>
+  const raw = document.querySelector("pre");
+  const stats = JSON.parse(raw.textContent);
+  const main = document.querySelector("main");
+  function rows(table, object, prefix = "") {
+    for (const [key, value] of Object.entries(object)) {
+      const label = prefix + key.replaceAll("_", " ");
+      if (value !== null && typeof value === "object") {
+        rows(table, value, label + " / ");
+      } else {
+        const row = table.insertRow();
+        const title = document.createElement("th");
+        title.textContent = label;
+        row.appendChild(title);
+        row.insertCell().textContent = String(value);
+      }
+    }
+  }
+  for (const [section, values] of Object.entries(stats)) {
+    const heading = document.createElement("h2");
+    heading.textContent = section.replaceAll("_", " ");
+    const table = document.createElement("table");
+    rows(table, { [section]: values });
+    main.append(heading, table);
+  }
+  raw.textContent = JSON.stringify(stats, null, 2);
+  document.querySelector("details").open = false;
+</script>

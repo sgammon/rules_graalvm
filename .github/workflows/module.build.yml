@@ -144,6 +144,7 @@ jobs:
             release-assets.githubusercontent.com:443
             releases.bazel.build:443
             remote.buildbuddy.io:443
+            repo.maven.apache.org:443
       - name: "Setup: Checkout"
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: "Setup: msbuild"
@@ -174,6 +175,13 @@ jobs:
         if: inputs.tests && runner.os == 'Linux' && inputs.coverage == false
         shell: bash
         run: ./tools/banda test --config=ci ${{ inputs.flags }} "//tests/..."
+      - name: "Production consumer and cache checks"
+        if: inputs.main && inputs.tests && runner.os == 'Linux'
+        working-directory: ./example/integration_tests/production
+        shell: bash
+        run: |
+          ./integration_test.sh
+          python3 cache_test.py --jobs=1
       - name: "Testsuite"
         continue-on-error: ${{ inputs.labs }}
         if: inputs.coverage

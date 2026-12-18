@@ -19,6 +19,9 @@ load(
 )
 load(
     "//internal/native_image:common.bzl",
+    "compiler_classpath",
+    "compiler_environment",
+    "compiler_inputs",
     _GVM_TOOLCHAIN_TYPE = "GVM_TOOLCHAIN_TYPE",
 )
 load(
@@ -66,14 +69,15 @@ def _graal_layer_implementation(ctx):
         for p in parent_infos
     ] + [local_cp])
 
+    compiler_cp = compiler_classpath(ctx, classpath_depset)
     direct_inputs = ctx.files.additional_inputs[:]
     modulepath = depset(transitive = [p.modulepath for p in parent_infos] + [depset(ctx.files.modulepath)])
-    transitive_inputs = [classpath_depset, modulepath]
+    transitive_inputs = [compiler_cp, modulepath]
 
     # Resolve GraalVM toolchain.
     gvm_toolchain = ctx.toolchains[_GVM_TOOLCHAIN_TYPE].graalvm
     graal = graal_attr or gvm_toolchain.native_image_bin.files_to_run
-    transitive_inputs.append(gvm_toolchain.gvm_files[DefaultInfo].files)
+    transitive_inputs.append(compiler_inputs(ctx, gvm_toolchain))
 
     if not graal:
         fail("""
@@ -132,7 +136,7 @@ def _graal_layer_implementation(ctx):
         ctx,
         args,
         layer_tree,
-        classpath_depset,
+        compiler_cp,
         direct_inputs,
         native_toolchain.c_compiler_path,
         path_list_separator,
@@ -184,9 +188,7 @@ def _graal_layer_implementation(ctx):
     if ctx.files.data:
         direct_inputs.extend(ctx.files.data)
 
-    env = native_toolchain.env
-    if is_linux:
-        env["LC_CTYPE"] = "C.UTF-8"
+    env = compiler_environment(ctx, native_toolchain.env, is_linux, layer_tree)
 
     inputs = depset(direct_inputs, transitive = transitive_inputs)
 
@@ -202,7 +204,7 @@ def _graal_layer_implementation(ctx):
     }
 
     graal_actions = _wrap_actions_for_graal(ctx.actions)
-    if native_toolchain.sysroot and not is_windows:
+    if (ctx.attr.isolated_build or native_toolchain.sysroot) and not is_windows:
         # A hermetic C toolchain carries its libc and headers in a sysroot, which its own compile and link
         # actions pass as a flag. native-image calls the compiler itself, with none of those flags, from its
         # own temporary directory: the launcher passes the sysroot, made absolute where the action starts.
@@ -211,7 +213,7 @@ def _graal_layer_implementation(ctx):
         native_image = ctx.attr.native_image_tool[DefaultInfo].files_to_run if graal_attr else graal
         sysroot_args = ctx.actions.args()
         sysroot_args.add(native_image.executable.path)
-        sysroot_args.add(native_toolchain.sysroot)
+        sysroot_args.add(native_toolchain.sysroot or "")
         graal_actions.run(
             executable = ctx.executable._sysroot_launcher,
             arguments = [sysroot_args, args],

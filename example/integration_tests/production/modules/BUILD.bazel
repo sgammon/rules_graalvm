@@ -1,0 +1,29 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+
+genrule(
+    name = "modular_jar",
+    srcs = [
+        "Entry.java",
+        "module-info.java",
+    ],
+    outs = ["sample.jar"],
+    cmd = """
+classes=$$(mktemp -d)
+trap 'rm -rf "$$classes"' EXIT
+$(location @graalvm//:bin/javac) -d "$$classes" $(SRCS)
+$(location @graalvm//:bin/jar) --create --date=2000-01-01T00:00:00Z --file $@ -C "$$classes" .
+""",
+    tools = [
+        "@graalvm//:bin/jar",
+        "@graalvm//:bin/javac",
+        "@graalvm//:files",
+    ],
+)
+
+native_image(
+    name = "module",
+    main_class = "demo.Entry",
+    main_module = "sample.app",
+    modulepath = [":modular_jar"],
+    deps = [],
+)

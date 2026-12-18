@@ -2,19 +2,20 @@
 
 set -o errexit -o nounset -o pipefail
 
-# Set by GH actions, see
-# https://docs.github.com/en/actions/learn-github-actions/environment-variables#default-environment-variables
-TAG=${GITHUB_REF_NAME}
+# Manual re-releases pass a tag even when the dispatch ref is a branch.
+TAG=${1:-${GITHUB_REF_NAME:?missing release tag}}
+[[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$ ]] || exit 2
 # The prefix is chosen to match what GitHub generates for source archives
 PREFIX="rules_graalvm-${TAG:1}"
 ARCHIVE="rules_graalvm-${TAG:1}.tar.gz"
-git archive --format=tar --prefix=${PREFIX}/ ${TAG} | gzip > $ARCHIVE
-SHA=$(shasum -a 256 $ARCHIVE | awk '{print $1}')
+git archive --format=tar --prefix="${PREFIX}/" "refs/tags/$TAG" | gzip -n > "$ARCHIVE"
+SHA=$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')
 
 cat << EOF
 ## GraalVM Rules for Bazel
 
-See the project repository for documentation.
+Verify this archive with \`tools/verify-release ${TAG}\` from a trusted checkout.
+The SHA-256 digest of \`${ARCHIVE}\` is \`${SHA}\`.
 
 ## Using Bzlmod with Bazel 6+
 
@@ -40,4 +41,4 @@ http_archive(
 EOF
 
 awk 'f;/--SNIP--/{f=1}' example/integration_tests/bzlmod/WORKSPACE.bazel
-echo "\`\`\`" 
+echo "\`\`\`"

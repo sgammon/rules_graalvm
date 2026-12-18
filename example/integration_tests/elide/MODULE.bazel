@@ -7,6 +7,7 @@ local_path_override(
 )
 
 bazel_dep(name = "rules_java", version = "9.6.1")
+bazel_dep(name = "platforms", version = "1.0.0")
 
 gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
 gvm.graalvm(
@@ -19,3 +20,25 @@ gvm.graalvm(
 use_repo(gvm, "graalvm", "graalvm_asan", "graalvm_maven", "graalvm_toolchains")
 
 register_toolchains("@graalvm_toolchains//:all")
+
+# Lazy, only resolved for the manual Linux x86-64 Cosmo example.
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "cosmocc",
+    build_file_content = """
+filegroup(
+    name = "tools",
+    srcs = glob(["**/*"]),
+    visibility = ["//visibility:public"],
+)
+""",
+    # Normalize the build tools to Linux ELF so the sandbox does not need
+    # binfmt handlers for APE files. Leave the target runtime objects intact.
+    patch_cmds = [
+        "bin/ape-x86_64.elf bin/assimilate -cex bin/assimilate",
+        "find bin libexec -type f -perm /111 -exec grep -aq ^MZ {} \\; -exec bin/assimilate -cex {} +",
+    ],
+    sha256 = "5b315854a1700760dbb9bd4b0278e924b55cbc368d233cce429c7e6d0ea2ca69",
+    urls = ["https://cosmo.zip/pub/cosmocc/cosmocc-5.1.0.zip"],
+)

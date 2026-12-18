@@ -73,6 +73,17 @@ Existing targets keep their host SDK, output names and single-file defaults.
 You can adopt the new features independently. See the [upgrade guide](./docs/upgrading.md)
 for examples and compatibility checks.
 
+### Keep rebuilds small
+
+On the development branch, put files needed only by the running program in
+`runtime_data`. Editing them updates the runfiles without recompiling the image.
+Keep files that influence compilation in `data` or `additional_inputs`.
+
+The [production guide](./docs/production.md) covers shared caches, Linux sandboxing,
+ABI compatibility, build reports, JUnit and release verification. Try the
+[downstream examples](./example/integration_tests/production) with Java, Kotlin,
+Spring Boot, Micronaut, JPMS and a static container.
+
 ### Platform-aware toolchain registration (bzlmod)
 
 Existing builds register the host SDK by default. For remote execution on other

@@ -37,7 +37,8 @@ Import a prebuilt .nil bundle with its matching runtime jars and optional parent
 <pre>
 load("@rules_graalvm//graalvm:defs.bzl", "native_image_settings")
 
-native_image_settings(<a href="#native_image_settings-name">name</a>, <a href="#native_image_settings-compiler_backend">compiler_backend</a>, <a href="#native_image_settings-gc">gc</a>, <a href="#native_image_settings-libc">libc</a>, <a href="#native_image_settings-march">march</a>, <a href="#native_image_settings-opt">opt</a>)
+native_image_settings(<a href="#native_image_settings-name">name</a>, <a href="#native_image_settings-builder_jvm_flags">builder_jvm_flags</a>, <a href="#native_image_settings-compiler_backend">compiler_backend</a>, <a href="#native_image_settings-gc">gc</a>, <a href="#native_image_settings-libc">libc</a>, <a href="#native_image_settings-march">march</a>, <a href="#native_image_settings-opt">opt</a>,
+                      <a href="#native_image_settings-runtime_jvm_flags">runtime_jvm_flags</a>)
 </pre>
 
 
@@ -48,11 +49,41 @@ native_image_settings(<a href="#native_image_settings-name">name</a>, <a href="#
 | Name  | Description | Type | Mandatory | Default |
 | :------------- | :------------- | :------------- | :------------- | :------------- |
 | <a id="native_image_settings-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
+| <a id="native_image_settings-builder_jvm_flags"></a>builder_jvm_flags |  Common JVM options for the Native Image builder.   | List of strings | optional |  `[]`  |
 | <a id="native_image_settings-compiler_backend"></a>compiler_backend |  Compiler backend to build against. Defaults to native C compiler.   | String | optional |  `"native"`  |
 | <a id="native_image_settings-gc"></a>gc |  Native Image garbage collector, e.g. serial, G1 or shenandoah.   | String | optional |  `""`  |
 | <a id="native_image_settings-libc"></a>libc |  Libc to build against. Defaults to `glibc` per GraalVM docs.   | String | optional |  `"glibc"`  |
 | <a id="native_image_settings-march"></a>march |  Native Image target CPU, e.g. compatibility or native.   | String | optional |  `""`  |
 | <a id="native_image_settings-opt"></a>opt |  Optimization mode to use. Defaults to `2` per GraalVM docs.   | String | optional |  `"2"`  |
+| <a id="native_image_settings-runtime_jvm_flags"></a>runtime_jvm_flags |  Native runtime heap and stack defaults.   | List of strings | optional |  `[]`  |
+
+
+<a id="native_image_trace"></a>
+
+## native_image_trace
+
+<pre>
+load("@rules_graalvm//graalvm:defs.bzl", "native_image_trace")
+
+native_image_trace(<a href="#native_image_trace-name">name</a>, <a href="#native_image_trace-deps">deps</a>, <a href="#native_image_trace-data">data</a>, <a href="#native_image_trace-jvm_flags">jvm_flags</a>, <a href="#native_image_trace-main_class">main_class</a>, <a href="#native_image_trace-program_args">program_args</a>)
+</pre>
+
+Run a deterministic JVM workload during the build with the GraalVM agent.
+
+Pass the output to configuration_file_directories. Only trace trusted programs with
+declared inputs. The agent records observed paths and cannot prove completeness.
+
+**ATTRIBUTES**
+
+
+| Name  | Description | Type | Mandatory | Default |
+| :------------- | :------------- | :------------- | :------------- | :------------- |
+| <a id="native_image_trace-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
+| <a id="native_image_trace-deps"></a>deps |  -   | <a href="https://bazel.build/concepts/labels">List of labels</a> | required |  |
+| <a id="native_image_trace-data"></a>data |  -   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
+| <a id="native_image_trace-jvm_flags"></a>jvm_flags |  -   | List of strings | optional |  `[]`  |
+| <a id="native_image_trace-main_class"></a>main_class |  -   | String | required |  |
+| <a id="native_image_trace-program_args"></a>program_args |  -   | List of strings | optional |  `[]`  |
 
 
 <a id="reachability_metadata"></a>
@@ -122,7 +153,9 @@ native_image(<a href="#native_image-name">name</a>, <a href="#native_image-deps"
              <a href="#native_image-output_directory">output_directory</a>, <a href="#native_image-cc_toolchain_flags">cc_toolchain_flags</a>, <a href="#native_image-static_library">static_library</a>, <a href="#native_image-libc">libc</a>, <a href="#native_image-cosmo_tools">cosmo_tools</a>, <a href="#native_image-llvm_tools">llvm_tools</a>,
              <a href="#native_image-llvm_backend">llvm_backend</a>, <a href="#native_image-gc">gc</a>, <a href="#native_image-reflection_configurations">reflection_configurations</a>, <a href="#native_image-jni_configurations">jni_configurations</a>,
              <a href="#native_image-serialization_configurations">serialization_configurations</a>, <a href="#native_image-proxy_configurations">proxy_configurations</a>, <a href="#native_image-resource_configurations">resource_configurations</a>, <a href="#native_image-march">march</a>,
-             <a href="#native_image-kwargs">**kwargs</a>)
+             <a href="#native_image-inherit_javac_module_flags">inherit_javac_module_flags</a>, <a href="#native_image-compact_sdk">compact_sdk</a>, <a href="#native_image-isolated_build">isolated_build</a>, <a href="#native_image-build_time_deps">build_time_deps</a>,
+             <a href="#native_image-builder_jvm_flags">builder_jvm_flags</a>, <a href="#native_image-runtime_data">runtime_data</a>, <a href="#native_image-runtime_jvm_flags">runtime_jvm_flags</a>, <a href="#native_image-main_module">main_module</a>, <a href="#native_image-build_output_json">build_output_json</a>,
+             <a href="#native_image-build_report">build_report</a>, <a href="#native_image-stamp">stamp</a>, <a href="#native_image-kwargs">**kwargs</a>)
 </pre>
 
 Generates and compiles a GraalVM native image from a Java library target.
@@ -183,6 +216,17 @@ Generates and compiles a GraalVM native image from a Java library target.
 | <a id="native_image-proxy_configurations"></a>proxy_configurations |  Additional proxy configuration files or filegroups.   |  `[]` |
 | <a id="native_image-resource_configurations"></a>resource_configurations |  Additional resource configuration files or filegroups.   |  `[]` |
 | <a id="native_image-march"></a>march |  Native Image CPU target. Cosmo defaults to compatibility.   |  `""` |
+| <a id="native_image-inherit_javac_module_flags"></a>inherit_javac_module_flags |  Forward --add-exports, --add-reads and --add-modules from direct Java dependencies.   |  `False` |
+| <a id="native_image-compact_sdk"></a>compact_sdk |  Exclude SDK sources, manuals and repository metadata when supported. Debug builds retain sources.   |  `False` |
+| <a id="native_image-isolated_build"></a>isolated_build |  Give the Linux builder a temporary home, JVM temp directory and polyglot cache.   |  `False` |
+| <a id="native_image-build_time_deps"></a>build_time_deps |  Direct Java implementation jars for hosted features, including neverlink dependencies.   |  `[]` |
+| <a id="native_image-builder_jvm_flags"></a>builder_jvm_flags |  Flags for the JVM running the compiler, such as -Xmx4g.   |  `[]` |
+| <a id="native_image-runtime_data"></a>runtime_data |  Runtime-only files and runfiles. Changes leave the compiler action cached.   |  `[]` |
+| <a id="native_image-runtime_jvm_flags"></a>runtime_jvm_flags |  Native runtime defaults for -Xmx, -Xms and -Xss.   |  `[]` |
+| <a id="native_image-main_module"></a>main_module |  JPMS entry module on modulepath. Supply main_class unless the module defines one.   |  `""` |
+| <a id="native_image-build_output_json"></a>build_output_json |  Declare Native Image statistics in the build_output_json output group.   |  `False` |
+| <a id="native_image-build_report"></a>build_report |  Render an offline HTML build_report from compiler JSON statistics.   |  `False` |
+| <a id="native_image-stamp"></a>stamp |  Expose stable workspace status in the build_status output group. Use 1 to enable, 0 to disable (default), or -1 to follow --stamp. Does not modify the executable.   |  `0` |
 | <a id="native_image-kwargs"></a>kwargs |  Extra keyword arguments are passed to the underlying `native_image` rule.   |  none |
 
 
@@ -198,7 +242,8 @@ native_image_layer(<a href="#native_image_layer-name">name</a>, <a href="#native
                    <a href="#native_image_layer-native_features">native_features</a>, <a href="#native_image_layer-debug">debug</a>, <a href="#native_image_layer-optimization_mode">optimization_mode</a>, <a href="#native_image_layer-static_zlib">static_zlib</a>, <a href="#native_image_layer-c_compiler_option">c_compiler_option</a>,
                    <a href="#native_image_layer-native_linker_option">native_linker_option</a>, <a href="#native_image_layer-cc_deps">cc_deps</a>, <a href="#native_image_layer-cc_deps_dynamic">cc_deps_dynamic</a>, <a href="#native_image_layer-data">data</a>, <a href="#native_image_layer-extra_args">extra_args</a>, <a href="#native_image_layer-allow_fallback">allow_fallback</a>,
                    <a href="#native_image_layer-check_toolchains">check_toolchains</a>, <a href="#native_image_layer-native_image_tool">native_image_tool</a>, <a href="#native_image_layer-native_image_settings">native_image_settings</a>, <a href="#native_image_layer-resource_configuration">resource_configuration</a>,
-                   <a href="#native_image_layer-proxy_configuration">proxy_configuration</a>, <a href="#native_image_layer-cc_toolchain_flags">cc_toolchain_flags</a>, <a href="#native_image_layer-kwargs">**kwargs</a>)
+                   <a href="#native_image_layer-proxy_configuration">proxy_configuration</a>, <a href="#native_image_layer-cc_toolchain_flags">cc_toolchain_flags</a>, <a href="#native_image_layer-inherit_javac_module_flags">inherit_javac_module_flags</a>, <a href="#native_image_layer-compact_sdk">compact_sdk</a>,
+                   <a href="#native_image_layer-isolated_build">isolated_build</a>, <a href="#native_image_layer-build_time_deps">build_time_deps</a>, <a href="#native_image_layer-builder_jvm_flags">builder_jvm_flags</a>, <a href="#native_image_layer-kwargs">**kwargs</a>)
 </pre>
 
 Builds a GraalVM Native Image layer (`.nil`) for composition with `native_image`.
@@ -243,6 +288,11 @@ Layers are not executables, so `main_class`, `shared_library`, `executable_name`
 | <a id="native_image_layer-resource_configuration"></a>resource_configuration |  Resource configuration file. Optional.   |  `None` |
 | <a id="native_image_layer-proxy_configuration"></a>proxy_configuration |  Proxy configuration file. Optional.   |  `None` |
 | <a id="native_image_layer-cc_toolchain_flags"></a>cc_toolchain_flags |  Pass the selected Unix C toolchain compile and link flags to Native Image.   |  `False` |
+| <a id="native_image_layer-inherit_javac_module_flags"></a>inherit_javac_module_flags |  Forward --add-exports, --add-reads and --add-modules from direct Java dependencies.   |  `False` |
+| <a id="native_image_layer-compact_sdk"></a>compact_sdk |  Exclude SDK sources, manuals and repository metadata when supported. Debug builds retain sources.   |  `False` |
+| <a id="native_image_layer-isolated_build"></a>isolated_build |  Give the Linux builder a temporary home, JVM temp directory and polyglot cache.   |  `False` |
+| <a id="native_image_layer-build_time_deps"></a>build_time_deps |  Direct Java implementation jars for hosted features, including neverlink dependencies.   |  `[]` |
+| <a id="native_image_layer-builder_jvm_flags"></a>builder_jvm_flags |  Flags for the JVM running the compiler, such as -Xmx4g.   |  `[]` |
 | <a id="native_image_layer-kwargs"></a>kwargs |  Forwarded to the underlying rule.   |  none |
 
 
@@ -289,3 +339,26 @@ Run a native main method as a Bazel test. A nonzero exit fails the test.
 | <a id="native_image_test-deps"></a>deps |  Java libraries containing the test and its dependencies.   |  none |
 | <a id="native_image_test-main_class"></a>main_class |  Fully qualified class containing the main method.   |  none |
 | <a id="native_image_test-kwargs"></a>kwargs |  Native Image and Bazel test attributes, such as size and timeout.   |  none |
+
+
+<a id="native_junit_test"></a>
+
+## native_junit_test
+
+<pre>
+load("@rules_graalvm//graalvm:defs.bzl", "native_junit_test")
+
+native_junit_test(<a href="#native_junit_test-name">name</a>, <a href="#native_junit_test-deps">deps</a>, <a href="#native_junit_test-test_classes">test_classes</a>, <a href="#native_junit_test-kwargs">**kwargs</a>)
+</pre>
+
+Run JUnit 4 discovery on explicit classes on the JVM and then as a native test.
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="native_junit_test-name"></a>name |  Bazel test name.   |  none |
+| <a id="native_junit_test-deps"></a>deps |  Test libraries including org.junit.runner.JUnitCore.   |  none |
+| <a id="native_junit_test-test_classes"></a>test_classes |  Fully qualified test classes or suites. JUnit discovers methods.   |  none |
+| <a id="native_junit_test-kwargs"></a>kwargs |  Additional native_image_test attributes.   |  none |

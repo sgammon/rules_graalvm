@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Verify the archive from GitHub against the attestation issued by the reusable workflow.
+set -euo pipefail
+tag=${1:?Usage: tools/verify-release vX.Y.Z}
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$ ]] || exit 2
+repo=sgammon/rules_graalvm
+archive="rules_graalvm-${tag#v}.tar.gz"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+gh release download "$tag" --repo "$repo" --dir "$work" \
+    -p "$archive" -p "$archive.intoto.jsonl"
+gh attestation verify "$work/$archive" --repo "$repo" \
+    --source-ref "refs/tags/$tag" \
+    --signer-workflow bazel-contrib/.github/.github/workflows/release_ruleset.yaml \
+    --bundle "$work/$archive.intoto.jsonl"
+(cd "$work" && shasum -a 256 "$archive")
