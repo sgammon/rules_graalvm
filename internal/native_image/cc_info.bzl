@@ -99,6 +99,9 @@ def declare_shared_library_headers(ctx, binary):
         - One entry per `ctx.attr.extra_headers` filename, in the order given.
     """
     image_basename = _image_basename_from_binary(binary.basename)
+    if ctx.attr.static_library:
+        suffix = ".lib" if binary.basename.endswith(".lib") else ".a"
+        image_basename = ctx.attr.executable_name.replace("%target%", ctx.attr.name).removesuffix(suffix)
     per_image = ["%s.h" % image_basename, "%s_dynamic.h" % image_basename]
     all_headers = list(_CANONICAL_ISOLATE_HEADERS) + per_image + list(ctx.attr.extra_headers)
 
@@ -177,9 +180,20 @@ def build_shared_library_cc_info(ctx, binary, declared_headers):
         actions = ctx.actions,
         feature_configuration = feature_configuration,
         cc_toolchain = cc_toolchain,
-        dynamic_library = binary,
+        **({"static_library": binary} if ctx.attr.static_library else {"dynamic_library": binary})
     )
+    flags = []
+    if ctx.attr.static_library:
+        if binary.basename.endswith(".lib"):
+            flags = ["/FILEALIGN:4096", "/NODEFAULTLIB:LIBCMT", "advapi32.lib", "ws2_32.lib", "secur32.lib", "iphlpapi.lib", "userenv.lib", "mswsock.lib", "shell32.lib", "ole32.lib", "version.lib"]
+        else:
+            flags = ["-lz", "-lm", "-pthread", "-ldl"]
+            if ctx.target_platform_has_constraint(ctx.attr._macos_constraint[platform_common.ConstraintValueInfo]):
+                flags.extend(["-framework", "CoreFoundation", "-framework", "Foundation"])
+            else:
+                flags.append("-lrt")
     linker_input = cc_common.create_linker_input(
+        user_link_flags = flags,
         owner = ctx.label,
         libraries = depset([library_to_link]),
     )

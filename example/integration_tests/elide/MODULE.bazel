@@ -1,0 +1,21 @@
+module(name = "elide_example")
+
+bazel_dep(name = "rules_graalvm", version = "0.12.0")
+local_path_override(
+    module_name = "rules_graalvm",
+    path = "../../..",
+)
+
+bazel_dep(name = "rules_java", version = "9.6.1")
+
+gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
+gvm.graalvm(
+    name = "graalvm",
+    distribution = "elide",
+    elide_sanitizers = ["asan"],
+    java_version = "25",
+    version = "25.7.0-elide.8",
+)
+use_repo(gvm, "graalvm", "graalvm_asan", "graalvm_maven", "graalvm_toolchains")
+
+register_toolchains("@graalvm_toolchains//:all")

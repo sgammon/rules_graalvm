@@ -43,6 +43,7 @@ stardoc(
     out = "repositories.md",
     input = "//graalvm:repositories.bzl",
     deps = [
+        ":repo_tools",
         "//lib:bindist",
         "//lib:deps",
         "//lib:jdk_build_file",

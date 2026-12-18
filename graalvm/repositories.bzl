@@ -59,7 +59,7 @@ def graalvm_repository(
         name: Name of the VM repository. Defaults to `graalvm`.
         java_version: Java version to use/declare.
         version: Version of the GraalVM release.
-        distribution: Which GVM distribution to download - `ce`, `community`, or `oracle`.
+        distribution: Which GVM distribution to download - `ce`, `community`, `oracle`, `elide` (CE), or `elide-ee`.
         toolchain: Whether to create a Java toolchain from this GVM installation.
         toolchain_prefix: Name prefix to use for the toolchain; defaults to `graalvm`.
         target_compatible_with: Compatibility tags to apply.

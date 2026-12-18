@@ -499,6 +499,22 @@ def _test_cc_toolchain_flags_impl(env, target):
     action = env.expect.that_target(target).action_named("NativeImageLayer")
     action.argv().contains_predicate(matching.str_matches("--native-compiler-path=*native_compiler.sh"))
 
+def _test_elide_archive(name):
+    java_library(name = name + "_java", srcs = ["Main.java"])
+    native_image(name = name + "_archive", deps = [":" + name + "_java"], static_library = True, executable_name = "calc", tags = _HELPER_TAGS)
+    analysis_test(name = name, impl = _archive_impl, target = name + "_archive", attr_values = _ANALYSIS_TEST_ATTRS)
+
+def _archive_impl(env, target):
+    env.expect.that_target(target).action_named("NativeImage").contains_at_least_args(["--static-lib", "-H:Name=calc"])
+
+def _test_elide_cosmo(name):
+    java_library(name = name + "_java", srcs = ["Main.java"])
+    native_image(name = name + "_cosmo", main_class = "Main", deps = [":" + name + "_java"], libc = "cosmo", cosmo_tools = ["x86_64-unknown-cosmo-cc"], gc = "serial", tags = _HELPER_TAGS)
+    analysis_test(name = name, impl = _cosmo_impl, target = name + "_cosmo", attr_values = dict(_ANALYSIS_TEST_ATTRS, target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"]))
+
+def _cosmo_impl(env, target):
+    env.expect.that_target(target).action_named("NativeImage").contains_at_least_args(["--libc=cosmo", "-march=compatibility", "--gc=serial"])
+
 ## Exports.
 def rules_graalvm_nativeimage_testsuite(name):
     test_suite(
@@ -507,6 +523,8 @@ def rules_graalvm_nativeimage_testsuite(name):
             _test_gvm_modern_nativeimage,
             _test_shared_library_compatibility,
             _test_shared_exports,
+            _test_elide_archive,
+            _test_elide_cosmo,
             _test_native_image_configuration_file_directories,
             _test_native_image_configuration_file_directories_empty,
             _test_native_image_configuration_file_directories_mixed,

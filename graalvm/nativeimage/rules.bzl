@@ -68,6 +68,7 @@ def _image_rule(implementation, executable):
     )
 
 _native_image = _image_rule(_graal_binary_implementation, executable = True)
+_native_archive = _image_rule(_graal_binary_implementation, executable = False)
 _native_image_directory = _image_rule(_directory_implementation, executable = False)
 
 def _validate_layers(layers, target_name):
@@ -85,7 +86,7 @@ def native_image(
         name,
         deps,
         main_class = None,
-        executable_name = _EXEUCTABLE_NAME_CONDITION,
+        executable_name = None,
         include_resources = None,
         reflection_configuration = None,
         jni_configuration = None,
@@ -118,9 +119,16 @@ def native_image(
         emit_obfuscation_mapping = False,
         debug_info_file = -1,
         use_apple_support = True,
-        emit_cc_info = False,
+        emit_cc_info = None,
         output_directory = False,
         cc_toolchain_flags = False,
+        static_library = False,
+        libc = "",
+        cosmo_tools = [],
+        llvm_tools = [],
+        llvm_backend = "",
+        gc = "",
+        march = "",
         **kwargs):
     """Generates and compiles a GraalVM native image from a Java library target.
 
@@ -181,12 +189,27 @@ def native_image(
         use_apple_support: On macOS, run `native-image` through `apple_support`, which needs a full Xcode installation. Set to `False` to build without Xcode, e.g. with a `toolchains_llvm` C toolchain. Defaults to `True`.
         resolve_upstream_reachability_metadata: Whether to resolve curated reachability metadata for the Maven coordinates this image transitively depends on; Defaults to `False`.
         output_directory: Return the complete Native Image output directory, including generated headers, libraries, and requested reports. The target is a directory artifact for packaging. executable_name selects the image basename.
+        static_library: Emit an Elide --static-lib archive and CcInfo. Requires a capable SDK.
+        libc: Native Image libc selection. Use cosmo for a Linux x86-64 APE.
+        cosmo_tools: Execution-platform files including x86_64-unknown-cosmo-cc and the complete Cosmo toolchain.
+        llvm_tools: Execution-platform files including opt and the LLVM runtime libraries.
+        llvm_backend: Select llvm or bitcode with the Elide LLVM overlay.
+        gc: Native Image garbage collector, for example shenandoah.
+        march: Native Image CPU target. Cosmo defaults to compatibility.
         **kwargs: Extra keyword arguments are passed to the underlying `native_image` rule.
     """
 
     _validate_layers(layers, name)
 
-    if extra_headers and not shared_library:
+    if executable_name == None:
+        executable_name = "%target%" if static_library else _EXEUCTABLE_NAME_CONDITION
+    if emit_cc_info == None:
+        emit_cc_info = static_library or bool(extra_headers)
+    elif extra_headers and not emit_cc_info:
+        fail("extra_headers requires emit_cc_info = True")
+    if static_library and (shared_library or main_class or layers or cc_deps_dynamic):
+        fail("static_library cannot be combined with shared_library, main_class, layers or cc_deps_dynamic")
+    if extra_headers and not (shared_library or static_library):
         fail(
             ("`extra_headers` is only valid when `shared_library = True` " +
              "(target '%s' has shared_library=%s and extra_headers=%s). " +
@@ -210,7 +233,7 @@ def native_image(
         )
         deps = deps + [":%s.reachability" % name]
 
-    image_rule = _native_image_directory if output_directory else _native_image
+    image_rule = _native_image_directory if output_directory else (_native_archive if static_library else _native_image)
     image_rule(
         name = name,
         deps = deps,
@@ -224,7 +247,14 @@ def native_image(
         debug = debug,
         optimization_mode = optimization_mode,
         shared_library = shared_library,
-        emit_cc_info = True if extra_headers else emit_cc_info,
+        emit_cc_info = emit_cc_info,
+        static_library = static_library,
+        libc = libc,
+        cosmo_tools = cosmo_tools,
+        llvm_tools = llvm_tools,
+        llvm_backend = llvm_backend,
+        gc = gc,
+        march = march,
         data = data,
         additional_inputs = additional_inputs,
         configuration_file_directories = configuration_file_directories,

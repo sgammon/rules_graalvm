@@ -280,7 +280,7 @@
   "moduleExtensions": {
     "//:extensions.bzl%graalvm": {
       "general": {
-        "bzlTransitiveDigest": "AjCCPEYUVkcgOs6Lg//XVskftCE/mzR35mV99VSaVfQ=",
+        "bzlTransitiveDigest": "TD1lNCspkT/KgEx8R3sJIdTj6BDBXt7F4pwnrW0kIZ8=",
         "usagesDigest": "pKj65Qb9OHtY4/syhMnB7NBVWb5JzlRsDC4OgrnprMY=",
         "recordedInputs": [
           "REPO_MAPPING:,bazel_features bazel_features+",
@@ -310,7 +310,8 @@
               "components": [],
               "setup_actions": [],
               "enable_toolchain": true,
-              "toolchain_config": "graalvm_toolchains"
+              "toolchain_config": "graalvm_toolchains",
+              "elide_addons": []
             }
           }
         }

@@ -94,7 +94,8 @@ native_image(<a href="#native_image-name">name</a>, <a href="#native_image-deps"
              <a href="#native_image-resolve_upstream_reachability_metadata">resolve_upstream_reachability_metadata</a>, <a href="#native_image-native_linker_option">native_linker_option</a>, <a href="#native_image-cc_deps">cc_deps</a>, <a href="#native_image-cc_deps_dynamic">cc_deps_dynamic</a>,
              <a href="#native_image-extra_headers">extra_headers</a>, <a href="#native_image-configuration_file_directories">configuration_file_directories</a>, <a href="#native_image-layers">layers</a>, <a href="#native_image-emit_intermediate_dir">emit_intermediate_dir</a>,
              <a href="#native_image-emit_obfuscation_mapping">emit_obfuscation_mapping</a>, <a href="#native_image-debug_info_file">debug_info_file</a>, <a href="#native_image-use_apple_support">use_apple_support</a>, <a href="#native_image-emit_cc_info">emit_cc_info</a>,
-             <a href="#native_image-output_directory">output_directory</a>, <a href="#native_image-cc_toolchain_flags">cc_toolchain_flags</a>, <a href="#native_image-kwargs">**kwargs</a>)
+             <a href="#native_image-output_directory">output_directory</a>, <a href="#native_image-cc_toolchain_flags">cc_toolchain_flags</a>, <a href="#native_image-static_library">static_library</a>, <a href="#native_image-libc">libc</a>, <a href="#native_image-cosmo_tools">cosmo_tools</a>, <a href="#native_image-llvm_tools">llvm_tools</a>,
+             <a href="#native_image-llvm_backend">llvm_backend</a>, <a href="#native_image-gc">gc</a>, <a href="#native_image-march">march</a>, <a href="#native_image-kwargs">**kwargs</a>)
 </pre>
 
 Generates and compiles a GraalVM native image from a Java library target.
@@ -107,7 +108,7 @@ Generates and compiles a GraalVM native image from a Java library target.
 | <a id="native_image-name"></a>name |  Name of the target; required.   |  none |
 | <a id="native_image-deps"></a>deps |  Dependency `java_library` targets to assemble the classpath from. Mandatory.   |  none |
 | <a id="native_image-main_class"></a>main_class |  Entrypoint main class to build from; mandatory unless building a shared library.   |  `None` |
-| <a id="native_image-executable_name"></a>executable_name |  Set the name of the output binary; defaults to `%target%-bin`, or `%target%-bin.exe` on Windows. The special string `%target%`, if present, is replaced with `name`.   |  `select({"@bazel_tools//src/conditions:windows": "%target%-bin.exe", "//conditions:default": "%target%-bin"})` |
+| <a id="native_image-executable_name"></a>executable_name |  Set the name of the output binary; defaults to `%target%-bin`, or `%target%-bin.exe` on Windows. The special string `%target%`, if present, is replaced with `name`.   |  `None` |
 | <a id="native_image-include_resources"></a>include_resources |  Glob to pass to `IncludeResources`. No default; optional.   |  `None` |
 | <a id="native_image-reflection_configuration"></a>reflection_configuration |  Reflection configuration file. No default; optional.   |  `None` |
 | <a id="native_image-jni_configuration"></a>jni_configuration |  JNI configuration file. No default; optional.   |  `None` |
@@ -140,9 +141,16 @@ Generates and compiles a GraalVM native image from a Java library target.
 | <a id="native_image-emit_obfuscation_mapping"></a>emit_obfuscation_mapping |  If True, declare `<image-name>.obfuscation-mapping.json` (the obfuscation symbol map native-image writes next to the binary when `-H:AdvancedObfuscation=export-mapping` is set) as an output, exposed via `OutputGroupInfo(obfuscation_mapping=...)`. Not added to `DefaultInfo.files` (the map can be tens of MiB). Opt-in: the caller must also pass `-H:AdvancedObfuscation=export-mapping` in `extra_args` in tandem, or the declared output is never written and the build fails.   |  `False` |
 | <a id="native_image-debug_info_file"></a>debug_info_file |  Whether to declare the separate `<image-name>.debug` file that `-g` builds write on Linux, so Bazel keeps it next to the binary for `gdb`. `-1` (default) declares it automatically for debug builds on Linux with GraalVM 23 or newer, unless `extra_args` contains `-H:-StripDebugInfo`; `1` always declares it; `0` never does. Available in runfiles and the `debug_info` output group. Only explicit `1` adds it to default files.   |  `-1` |
 | <a id="native_image-use_apple_support"></a>use_apple_support |  On macOS, run `native-image` through `apple_support`, which needs a full Xcode installation. Set to `False` to build without Xcode, e.g. with a `toolchains_llvm` C toolchain. Defaults to `True`.   |  `True` |
-| <a id="native_image-emit_cc_info"></a>emit_cc_info |  Expose C headers and CcInfo in a target-specific directory for shared libraries.   |  `False` |
+| <a id="native_image-emit_cc_info"></a>emit_cc_info |  Expose C headers and CcInfo in a target-specific directory for shared libraries.   |  `None` |
 | <a id="native_image-output_directory"></a>output_directory |  Return the complete Native Image output directory, including generated headers, libraries, and requested reports. The target is a directory artifact for packaging. executable_name selects the image basename.   |  `False` |
 | <a id="native_image-cc_toolchain_flags"></a>cc_toolchain_flags |  Pass the selected Unix C toolchain compile and link flags to Native Image.   |  `False` |
+| <a id="native_image-static_library"></a>static_library |  Emit an Elide --static-lib archive and CcInfo. Requires a capable SDK.   |  `False` |
+| <a id="native_image-libc"></a>libc |  Native Image libc selection. Use cosmo for a Linux x86-64 APE.   |  `""` |
+| <a id="native_image-cosmo_tools"></a>cosmo_tools |  Execution-platform files including x86_64-unknown-cosmo-cc and the complete Cosmo toolchain.   |  `[]` |
+| <a id="native_image-llvm_tools"></a>llvm_tools |  Execution-platform files including opt and the LLVM runtime libraries.   |  `[]` |
+| <a id="native_image-llvm_backend"></a>llvm_backend |  Select llvm or bitcode with the Elide LLVM overlay.   |  `""` |
+| <a id="native_image-gc"></a>gc |  Native Image garbage collector, for example shenandoah.   |  `""` |
+| <a id="native_image-march"></a>march |  Native Image CPU target. Cosmo defaults to compatibility.   |  `""` |
 | <a id="native_image-kwargs"></a>kwargs |  Extra keyword arguments are passed to the underlying `native_image` rule.   |  none |
 
 

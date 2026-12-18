@@ -58,6 +58,14 @@ _NATIVE_IMAGE_ATTRS = {
         mandatory = False,
     ),
     "emit_cc_info": attr.bool(default = False, doc = "Declare Native Image C headers and expose the shared library to C/C++ consumers."),
+    "static_library": attr.bool(),
+    "libc": attr.string(values = ["", "cosmo", "glibc", "musl"]),
+    "cosmo_tools": attr.label_list(allow_files = True, cfg = "exec"),
+    "llvm_tools": attr.label_list(allow_files = True, cfg = "exec"),
+    "llvm_backend": attr.string(values = ["", "llvm", "bitcode"]),
+    "gc": attr.string(),
+    "march": attr.string(),
+    "_x86_64": attr.label(default = Label("@platforms//cpu:x86_64")),
     "shared_library": attr.bool(
         mandatory = False,
         default = False,
@@ -310,6 +318,11 @@ _NATIVE_IMAGE_ATTRS = {
 _LAYER_EXCLUDED_ATTRS = [
     "main_class",
     "shared_library",
+    "static_library",
+    "libc",
+    "cosmo_tools",
+    "llvm_tools",
+    "llvm_backend",
     "executable_name",
     "profiles",
     "extra_headers",
@@ -351,6 +364,13 @@ def _prepare_native_image_rule_context(
 
     out_bin_name = ctx.attr.executable_name.replace("%target%", ctx.attr.name)
     filename = _prepare_bin_name(out_bin_name, bin_postfix)
+    if getattr(ctx.attr, "static_library", False):
+        if "/" in filename or "\\" in filename:
+            fail("static_library requires an image basename")
+        if not filename.startswith("lib"):
+            filename = "lib" + filename
+        if not output_directory:
+            filename = ctx.label.name + ".archive/" + filename
     if output_directory:
         if not filename or filename in (".", "..") or "/" in filename or "\\" in filename:
             fail("executable_name must be a basename for a Native Image output directory")
