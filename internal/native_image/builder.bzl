@@ -188,7 +188,13 @@ def _configure_native_compiler(ctx, args, c_compiler_path, gvm_toolchain):
     # configure the build optimization mode
     _configure_optimization_mode(ctx, args)
 
-    if gvm_toolchain != None:
+    if getattr(ctx.attr, "gc", ""):
+        args.add("--gc=" + ctx.attr.gc)
+    if getattr(ctx.attr, "march", ""):
+        args.add("-march=" + ctx.attr.march)
+    elif getattr(ctx.attr, "libc", "") == "cosmo":
+        args.add("-march=compatibility")
+    if gvm_toolchain != None and getattr(ctx.attr, "libc", "") != "cosmo":
         args.add(c_compiler_path, format = "--native-compiler-path=%s")
 
     # add custom compiler options
@@ -397,7 +403,15 @@ def _configure_output_mode(ctx, args, binary, bin_postfix, gvm_toolchain = None)
     no --shared, and write to a TreeArtifact via --layer-create instead of -H:Path).
     """
 
-    if ctx.attr.shared_library:
+    if getattr(ctx.attr, "libc", ""):
+        args.add("--libc=" + ctx.attr.libc)
+    if getattr(ctx.attr, "llvm_backend", ""):
+        args.add("--tool:" + ctx.attr.llvm_backend + "-backend")
+    if getattr(ctx.attr, "static_library", False):
+        if any([v in ctx.attr.extra_args for v in ["--static", "--static-nolibc", "--shared"]]):
+            fail("static_library is incompatible with static executable and shared image options")
+        args.add("--static-lib")
+    elif ctx.attr.shared_library:
         args.add("--shared")
     elif ctx.attr.main_class == None or ctx.attr.main_class == "":
         fail("""
@@ -413,8 +427,10 @@ def _configure_output_mode(ctx, args, binary, bin_postfix, gvm_toolchain = None)
     if bin_postfix:
         trimmed_basename = trimmed_basename[0:-(len(bin_postfix))]
 
-    _experimental_args(args, [
-        "-H:Class=%s" % ctx.attr.main_class,
+    if getattr(ctx.attr, "static_library", False):
+        trimmed_basename = ctx.attr.executable_name.replace("%target%", ctx.attr.name).removesuffix(bin_postfix)
+    class_args = ["-H:Class=%s" % ctx.attr.main_class] if ctx.attr.main_class else []
+    _experimental_args(args, class_args + [
         "-H:Name=%s" % trimmed_basename,
         "-H:Path=%s" % binary.dirname,
     ], gvm_toolchain = gvm_toolchain)

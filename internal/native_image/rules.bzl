@@ -77,6 +77,12 @@ def _wants_debug_info_file(ctx, is_linux, gvm_toolchain):
         return False
     return _gvm_splits_debug_info(getattr(gvm_toolchain, "version", "") or "")
 
+def _tool_dir(files, executable):
+    matches = [f.dirname for f in files if f.basename == executable]
+    if len(matches) != 1:
+        fail("Expected exactly one %s in the supplied toolchain files" % executable)
+    return matches[0]
+
 def _graal_binary_implementation(ctx, output_directory = False):
     graal_attr = ctx.executable.native_image_tool
 
@@ -140,7 +146,25 @@ def _graal_binary_implementation(ctx, output_directory = False):
 
     # shared libraries on macos are produced with an extension of `dylib`.
     bin_postfix = None
-    if is_macos and ctx.attr.shared_library:
+    cosmo = ctx.attr.libc == "cosmo"
+    if cosmo != bool(ctx.files.cosmo_tools):
+        fail("libc = 'cosmo' and cosmo_tools must be set together")
+    if bool(ctx.attr.llvm_backend) != bool(ctx.files.llvm_tools):
+        fail("llvm_backend requires its llvm_tools and vice versa")
+    if ctx.attr.llvm_backend and not is_linux:
+        fail("The Elide LLVM overlay requires Linux")
+    if cosmo:
+        if not is_linux or not ctx.target_platform_has_constraint(ctx.attr._x86_64[platform_common.ConstraintValueInfo]):
+            fail("Cosmo requires a Linux x86-64 target")
+        if ctx.attr.static_library or ctx.attr.shared_library or parent_infos or ctx.attr.cc_toolchain_flags:
+            fail("Cosmo builds standalone executables with its own compiler")
+        bin_postfix = ".com"
+    elif ctx.attr.static_library:
+        version = getattr(gvm_toolchain, "version", "")
+        if not graal_attr and version in ("25.7.0-elide.7", "25.7.0-elide.8"):
+            fail("Elide %s does not implement --static-lib. Use a custom SDK with static library support or shared_library = True." % version)
+        bin_postfix = ".lib" if is_windows else ".a"
+    elif is_macos and ctx.attr.shared_library:
         bin_postfix = _BIN_POSTFIX_DYLIB
     elif is_windows and not ctx.attr.shared_library:
         bin_postfix = _BIN_POSTFIX_EXE
@@ -149,6 +173,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     elif (not is_windows and not is_macos) and ctx.attr.shared_library:
         bin_postfix = _BIN_POSTFIX_SO
 
+    direct_inputs.extend(ctx.files.cosmo_tools + ctx.files.llvm_tools)
     args = ctx.actions.args().use_param_file("@%s", use_always = False)
     args.add_joined("--module-path", modulepath, join_with = ";" if is_windows else ":")
     binary = _prepare_native_image_rule_context(
@@ -168,7 +193,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     # already emits these into `-H:Path=<binary_dir>` when `--shared` is set;
     # declaring them brings them under the action's tracked outputs.
     declared_headers = []
-    if ctx.attr.shared_library and ctx.attr.emit_cc_info and not output_directory:
+    if (ctx.attr.shared_library or ctx.attr.static_library) and ctx.attr.emit_cc_info and not output_directory:
         declared_headers = _declare_shared_library_headers(ctx, binary)
 
     # Optional TreeArtifact output capturing native-image's intermediate build directory so
@@ -217,7 +242,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     # binary instead of into it. Undeclared, Bazel drops the file (it is never copied out of the
     # sandbox or the remote executor), and gdb finds no symbols. See `debug_info_file`.
     debug_info = None
-    if not output_directory and _wants_debug_info_file(ctx, is_linux, gvm_toolchain):
+    if not output_directory and not cosmo and not ctx.attr.static_library and _wants_debug_info_file(ctx, is_linux, gvm_toolchain):
         debug_name = binary.basename
         if bin_postfix:
             debug_name = debug_name[0:-(len(bin_postfix))]
@@ -342,12 +367,12 @@ def _graal_binary_implementation(ctx, output_directory = False):
         "execution_requirements": {k: "" for k in native_toolchain.execution_requirements},
         "progress_message": "Native Image __target__ (__mode__) %{label}"
             .replace("__mode__", _build_action_message(ctx))
-            .replace("__target__", ctx.attr.shared_library and "[shared lib]" or "[executable]"),
+            .replace("__target__", ctx.attr.static_library and "[static lib]" or ctx.attr.shared_library and "[shared lib]" or "[executable]"),
         "toolchain": Label(_GVM_TOOLCHAIN_TYPE),
     }
 
     graal_actions = _wrap_actions_for_graal(ctx.actions)
-    if native_toolchain.sysroot and not is_windows:
+    if (native_toolchain.sysroot or cosmo or ctx.attr.llvm_backend) and not is_windows:
         # A hermetic C toolchain carries its libc and headers in a sysroot, which its own compile and link
         # actions pass as a flag. native-image calls the compiler itself, with none of those flags, from its
         # own temporary directory: the launcher passes the sysroot, made absolute where the action starts.
@@ -356,7 +381,11 @@ def _graal_binary_implementation(ctx, output_directory = False):
         native_image = ctx.attr.native_image_tool[DefaultInfo].files_to_run if graal_attr else graal
         sysroot_args = ctx.actions.args()
         sysroot_args.add(native_image.executable.path)
-        sysroot_args.add(native_toolchain.sysroot)
+        sysroot_args.add("" if cosmo else (native_toolchain.sysroot or ""))
+        if cosmo:
+            env["RULES_GRAALVM_COSMO_BIN"] = _tool_dir(ctx.files.cosmo_tools, "x86_64-unknown-cosmo-cc")
+        if ctx.attr.llvm_backend:
+            env["RULES_GRAALVM_LLVM_BIN"] = _tool_dir(ctx.files.llvm_tools, "opt")
         graal_actions.run(
             executable = ctx.executable._sysroot_launcher,
             arguments = [sysroot_args, args],
@@ -410,7 +439,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
 
     cc_info_provider = None
     cc_info_staged_headers = []
-    if ctx.attr.shared_library and ctx.attr.emit_cc_info:
+    if (ctx.attr.shared_library or ctx.attr.static_library) and ctx.attr.emit_cc_info:
         cc_info_provider, cc_info_staged_headers = _build_shared_library_cc_info(
             ctx,
             binary,
@@ -428,7 +457,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
         default_files.append(language_resources_dir)
 
     providers = [DefaultInfo(
-        executable = binary,
+        executable = None if ctx.attr.static_library else binary,
         files = depset(default_files),
         runfiles = ctx.runfiles(
             collect_data = True,

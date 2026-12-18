@@ -12,6 +12,7 @@ load(
     "@bazel_skylib//lib:versions.bzl",
     "versions",
 )
+load("//graalvm:elide.bzl", "elide_distribution", "install_elide_addons")
 load(
     "//internal:graalvm_bindist_legacy.bzl",
     _graal_archive_internal_prefixes = "graal_archive_internal_prefixes",
@@ -470,6 +471,8 @@ def _graal_bindist_repository_impl(ctx):
             sha256 = sha256,
             stripPrefix = strip_prefix,
         )
+
+        install_elide_addons(ctx, platform)
 
         # Maven resource bundle: download + extract under `maven-bundle/`, hash-verified by
         # `maven_resource_bundle_sha256` (hermetic + hash-locked when provided). Exposed as the
@@ -1003,6 +1006,7 @@ GraalVM release approaches current; at the time of this writing, Java 17
 and Java 20 are provided, with Java 17 and Java 21 being the next release.
             """,
         ),
+        "elide_addons": attr.string_list(),
         "distribution": attr.string(
             mandatory = False,
             doc = """
@@ -1323,6 +1327,19 @@ def graalvm_repository(
     # Resolve the requested platform set. An empty `extra_platforms` selects host-only mode (the
     # toolchain config repo auto-detects the host); a non-empty list selects multi-platform mode.
     extra_platforms = _resolve_platforms(platforms, register_all)
+
+    addons = kwargs.get("elide_addons", [])
+    if distribution in ("elide", "elide-ce", "elide-ee"):
+        if java_version != "25" or components:
+            fail("Elide requires java_version = '25' and Maven dependencies instead of gu components")
+        if any([kwargs.get(k) for k in ["url", "urls", "url_per_platform", "sha256", "sha256_per_platform", "strip_prefix", "strip_prefix_per_platform", "maven_resource_bundle"]]):
+            fail("Elide uses pinned SDK and Maven downloads. Do not mix it with custom URLs or hashes.")
+        sdk = elide_distribution(name, version, "ee" if distribution == "elide-ee" else "ce", platforms or [], addons)
+        kwargs.update(sdk)
+        if extra_platforms:
+            extra_platforms = [k for k in extra_platforms if k in sdk["url_per_platform"]]
+    elif addons:
+        fail("elide_addons requires an Elide distribution")
 
     _toolchain_config(
         name = toolchain_repo_name,

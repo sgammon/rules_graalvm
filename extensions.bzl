@@ -2,6 +2,7 @@
 
 load("@bazel_features//:features.bzl", "bazel_features")
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+load("//graalvm:elide.bzl", "elide_sanitizer_repository")
 load(
     "//graalvm:repositories.bzl",
     "graalvm_repository",
@@ -32,6 +33,7 @@ def _gvm_impl(mctx):
             "version": selected.version,
             "java_version": selected.java_version,
             "distribution": selected.distribution,
+            "elide_addons": selected.elide_addons,
             "toolchain_prefix": selected.toolchain_prefix,
             "components": all_components,
             "setup_actions": selected.setup_actions,
@@ -61,12 +63,18 @@ def _gvm_impl(mctx):
             kwargs["maven_resource_bundle_sha256"] = selected.maven_resource_bundle_sha256
 
         graalvm_repository(**kwargs)
+        for mode in {key: True for key in selected.elide_sanitizers}:
+            if selected.distribution not in ("elide", "elide-ce", "elide-ee"):
+                fail("elide_sanitizers requires an Elide distribution")
+            elide_sanitizer_repository(selected.name + "_" + mode, mode, selected.version)
 
 _graalvm = tag_class(attrs = {
     "name": attr.string(mandatory = True),
     "version": attr.string(mandatory = True),
     "java_version": attr.string(mandatory = True),
     "distribution": attr.string(mandatory = False),
+    "elide_addons": attr.string_list(doc = "Elide SDK overlays, e.g. llvm."),
+    "elide_sanitizers": attr.string_list(doc = "Linux x86-64 sanitizer bundles to expose as separate repositories."),
     "toolchain_prefix": attr.string(mandatory = False),
     "components": attr.string_list(mandatory = False),
     "setup_actions": attr.string_list(mandatory = False),
