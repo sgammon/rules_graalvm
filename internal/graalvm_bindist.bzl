@@ -1224,7 +1224,7 @@ def _resolve_platforms(platforms, register_all):
     if platforms == None:
         return []
 
-    # Bzlmod default (`[]`) and the explicit `["all"]` sentinel mean every platform.
+    # An explicit empty list and the explicit `["all"]` sentinel mean every platform.
     if platforms == [] or platforms == ["all"]:
         return all_keys
     if platforms == ["host"]:
@@ -1239,7 +1239,7 @@ def _resolve_platforms(platforms, register_all):
                 p,
                 sorted(all_keys),
             ))
-    return list(platforms)
+    return {key: True for key in platforms}.keys()
 
 def graalvm_repository(
         name,
@@ -1251,9 +1251,9 @@ def graalvm_repository(
         target_compatible_with = [],
         components = [],
         setup_actions = [],
-        platforms = None,
         register_all = None,
         toolchain_repo_name = None,
+        platforms = None,
         **kwargs):
     """Declare a GraalVM distribution repository, and optionally a Java toolchain to match.
 
@@ -1284,7 +1284,7 @@ def graalvm_repository(
           legacy WORKSPACE entry point) or `["host"]` generates only the host-platform toolchain; `[]` or
           `["all"]` generates toolchains for every supported platform; an explicit list such as
           `["linux-x64", "linux-aarch64"]` selects a subset. The Bzlmod `gvm.graalvm` tag defaults this to
-          `[]` (all platforms). Valid keys: `linux-x64`, `linux-aarch64`, `macos-x64`, `macos-aarch64`,
+          `["host"]`. Valid keys: `linux-x64`, `linux-aarch64`, `macos-x64`, `macos-aarch64`,
           `windows-x64`. The `"host"` / `"all"` sentinels may not be combined with explicit keys.
         register_all: Deprecated alias for `platforms` retained for the legacy WORKSPACE entry point.
           `True` is equivalent to `platforms = []` (all platforms); `False` to `platforms = ["host"]`.

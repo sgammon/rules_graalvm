@@ -30,16 +30,8 @@ cross-version conflicts ever surface, a follow-up can introduce a hidden
 anchor target; this implementation deliberately avoids the complexity until
 needed.
 
-Known limitation — same-package collision: two `shared_library=True` targets
-in the SAME Bazel package cannot coexist today. The canonical headers are
-declared via `declare_file(name, sibling=binary)`, so both targets compute the
-same output path for `graal_isolate.h` (since `binary.dirname` is the package
-output dir for both), and Bazel rejects the second `declare_file` call as a
-conflicting action. The proper upstream fix is to plumb `-H:Path` through a
-per-target subdirectory (touches `_configure_output_mode` in `builder.bzl`)
-and mirror that subdir in the `declare_file` calls below. Until then, place
-each shared lib in its own package; the integration test's `sample/cc2/`
-sub-package demonstrates the pattern.
+Each opt-in library has its own output directory so two libraries in one
+package can both declare graal_isolate.h.
 """
 
 load(
@@ -112,6 +104,8 @@ def declare_shared_library_headers(ctx, binary):
 
     declared = []
     for header_name in all_headers:
+        if not header_name or header_name in [".", ".."] or "/" in header_name or "\\" in header_name:
+            fail("extra_headers requires basenames, got %r" % header_name)
         out = ctx.actions.declare_file(header_name, sibling = binary)
         declared.append(out)
     return declared

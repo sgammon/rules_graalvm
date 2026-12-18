@@ -4,7 +4,7 @@ GraalVM can build [native shared libraries][1] from Java or polyglot code. This 
 rules, via the `shared_library` target attribute on `native_image`:
 
 ```python
-load("@rules_graalvm//:defs.bzl", "native_image")
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
 ```
 
 ```python
@@ -16,6 +16,7 @@ java_library(
 native_image(
     name = "libexample",
     shared_library = True,
+    emit_cc_info = True,
     executable_name = "libexample",  # avoid the default "%target%-bin" suffix
     deps = [":example"],
 )
@@ -23,7 +24,7 @@ native_image(
 
 ### Consuming a Native Image shared library from `cc_*` / `rust_*` targets
 
-When `shared_library = True`, the rule exposes `CcInfo`, which means any Bazel rule that consumes the standard C/C++
+With `emit_cc_info = True`, the rule exposes `CcInfo`, which means any Bazel rule that consumes the standard C/C++
 provider — `cc_binary`, `cc_library`, `rust_binary`, etc. — can depend on the target directly:
 
 ```python
@@ -46,7 +47,9 @@ runfiles tree contains the shared library at the path the consumer's RPATH resol
 
 ### Headers exposed
 
-Per shared-library target, the rule declares four headers as outputs:
+C/C++ export expects a library with an `@CEntryPoint`. GraalVM may omit the
+per-image headers when there are no exported entry points. In that case leave
+`emit_cc_info` disabled. With exports enabled the rule declares four headers.
 
 - `graal_isolate.h` and `graal_isolate_dynamic.h` — the canonical isolate-management API. Native Image emits these for
   every `--shared` build; their contents are identical across builds under one toolchain version. Surfaced via every
@@ -66,6 +69,7 @@ them explicitly via `extra_headers`:
 native_image(
     name = "libexample",
     shared_library = True,
+    emit_cc_info = True,
     executable_name = "libexample",
     extra_headers = ["custom_export.h"],
     deps = [":example"],
@@ -76,12 +80,13 @@ Each entry must be a basename Native Image emits alongside the shared library. I
 listed header, the build fails with a "missing declared output" error naming the missing file. The attribute is only
 valid when `shared_library = True`; passing it with `shared_library = False` is a build error.
 
-### Known limitation: one shared library per package
+### Preserving existing output paths
 
-Two `native_image(shared_library = True)` targets in the same Bazel package will collide on `graal_isolate.h` (and the
-other canonical headers) because the rule declares them as siblings of the produced binary, and both targets share an
-output directory. Until this is plumbed through to a per-target subdirectory, place each shared library in its own
-package. The integration test under `example/integration_tests/layers/sample/cc/` and `cc2/` demonstrates the pattern.
+Leave `emit_cc_info` unset to keep the original single shared library at its
+usual path. Enable it for C/C++ consumers. The library and headers then live
+under `<target>.shared/` so multiple libraries can coexist in one package.
+Specifying `extra_headers` also enables this mode. For a single file, select the
+`image` output group from a `filegroup` or keep C/C++ export disabled.
 
 ### How `main_class` works with shared libraries
 

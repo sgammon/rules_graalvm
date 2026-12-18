@@ -201,7 +201,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     # binary live in its own package or `subpackage_visibility` it.
     language_resources_dir = None
     if ctx.attr.emit_language_resources and not output_directory:
-        language_resources_dir = ctx.actions.declare_directory("resources")
+        language_resources_dir = ctx.actions.declare_directory("resources", sibling = binary)
 
     # Optional declared output capturing the obfuscation symbol map native-image writes next to
     # the binary when `-H:AdvancedObfuscation=export-mapping` is in `extra_args`. SVM names the
@@ -294,7 +294,8 @@ def _graal_binary_implementation(ctx, output_directory = False):
     needs_rpath = bool(parent_infos) or bool(cc_dyn_staged)
     if needs_rpath:
         layer_args = ["-H:LayerUse=%s" % parent.layer_file.path for parent in parent_infos]
-        relative_lib_dir = "../" + runtime_libs_dir if output_directory else runtime_libs_dir
+        nested = output_directory or (ctx.attr.shared_library and ctx.attr.emit_cc_info)
+        relative_lib_dir = "../" + runtime_libs_dir if nested else runtime_libs_dir
         if is_macos:
             layer_args.append("-H:NativeLinkerOption=-Wl,-rpath,@loader_path/%s" % relative_lib_dir)
         elif not is_windows:
@@ -417,7 +418,9 @@ def _graal_binary_implementation(ctx, output_directory = False):
         )
 
     default_files = [binary] + runtime_libs + cc_info_staged_headers
-    if debug_info != None:
+
+    # Keep automatic debug builds usable with $(location) and allow_single_file.
+    if debug_info != None and ctx.attr.debug_info_file == 1:
         default_files.append(debug_info)
     if intermediate_dir != None:
         default_files.append(intermediate_dir)
@@ -433,7 +436,9 @@ def _graal_binary_implementation(ctx, output_directory = False):
             files = runtime_libs + ([debug_info] if debug_info != None else []),
         ),
     )]
-    output_groups = {}
+    output_groups = {"image": depset([binary])}
+    if declared_headers:
+        output_groups["headers"] = depset(declared_headers)
     if intermediate_dir != None:
         output_groups["intermediate_dir"] = depset([intermediate_dir])
     if language_resources_dir != None:

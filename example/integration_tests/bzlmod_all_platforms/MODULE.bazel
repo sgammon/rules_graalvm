@@ -1,4 +1,4 @@
-"Sample bzlmod project using platform-aware toolchains (all platforms by default)."
+"Sample bzlmod project using platform-aware toolchains (all platforms selected)."
 
 module(
     name = "rules_graalvm_all_platforms_sample",
@@ -35,9 +35,8 @@ gvm.graalvm(
     name = "graalvm",
     distribution = "ce",
     java_version = "21",
+    platforms = ["all"],
     version = "21.0.2",
-    # `platforms` defaults to all supported platforms; `@graalvm_toolchains//:all`
-    # registers them. Bazel fetches only the SDK for a selected toolchain's platform.
 )
 use_repo(
     gvm,

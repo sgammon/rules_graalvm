@@ -71,10 +71,10 @@ _graalvm = tag_class(attrs = {
     "components": attr.string_list(mandatory = False),
     "setup_actions": attr.string_list(mandatory = False),
     "platforms": attr.string_list(
-        mandatory = False,
+        default = ["host"],
         doc = """Which platforms to generate and register GraalVM toolchains for.
 
-Unset (the default), `[]`, or `["all"]` registers toolchains for every supported platform
+Omit this for host-only registration. An explicit `[]` or `["all"]` registers toolchains for every supported platform
 (`linux-x64`, `linux-aarch64`, `macos-x64`, `macos-aarch64`, `windows-x64`) so that both
 host builds and remote build execution (RBE) work out of the box. Bazel fetches only the
 SDK for the platform a toolchain is actually selected on, so registering all platforms is

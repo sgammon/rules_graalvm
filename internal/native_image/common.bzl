@@ -57,7 +57,7 @@ _NATIVE_IMAGE_ATTRS = {
     "main_class": attr.string(
         mandatory = False,
     ),
-    "emit_cc_info": attr.bool(default = True, doc = "Declare Native Image C headers and expose the shared library to C/C++ consumers."),
+    "emit_cc_info": attr.bool(default = False, doc = "Declare Native Image C headers and expose the shared library to C/C++ consumers."),
     "shared_library": attr.bool(
         mandatory = False,
         default = False,
@@ -245,7 +245,7 @@ _NATIVE_IMAGE_ATTRS = {
               "Linux. `1` always declares it, `0` never does, and `-1` (the default) declares it when " +
               "`debug` is on, the target is Linux, the toolchain's GraalVM is 23.0 or newer (which " +
               "split debug info out of the binary by default), and `extra_args` does not contain " +
-              "`-H:-StripDebugInfo`. The file is added to the default outputs and runfiles, next to " +
+              "`-H:-StripDebugInfo`. The file is in runfiles (and default outputs when forced), next to " +
               "the binary, so `gdb` finds it through `.gnu_debuglink`, and to the `debug_info` " +
               "output group.",
         mandatory = False,
@@ -357,6 +357,11 @@ def _prepare_native_image_rule_context(
         output = ctx.actions.declare_directory(ctx.label.name + ".image")
         binary = struct(basename = filename, dirname = output.path)
     else:
+        # Only opt-in C/C++ exports need isolated directories for graal_isolate.h.
+        if ctx.attr.shared_library and ctx.attr.emit_cc_info:
+            if "/" in filename or "\\" in filename:
+                fail("emit_cc_info requires executable_name to be a basename")
+            filename = ctx.label.name + ".shared/" + filename
         output = ctx.actions.declare_file(filename)
         binary = output
 

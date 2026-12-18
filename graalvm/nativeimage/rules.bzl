@@ -97,13 +97,8 @@ def native_image(
         shared_library = None,
         static_zlib = None,
         c_compiler_option = [],
-        native_linker_option = [],
-        cc_deps = [],
-        cc_deps_dynamic = [],
-        extra_headers = [],
         data = [],
         additional_inputs = [],
-        configuration_file_directories = [],
         extra_args = [],
         allow_fallback = False,
         check_toolchains = _DEFAULT_CHECK_TOOLCHAINS_CONDITION,
@@ -112,12 +107,18 @@ def native_image(
         resource_configuration = None,
         proxy_configuration = None,
         profiles = [],
+        resolve_upstream_reachability_metadata = False,
+        native_linker_option = [],
+        cc_deps = [],
+        cc_deps_dynamic = [],
+        extra_headers = [],
+        configuration_file_directories = [],
         layers = [],
         emit_intermediate_dir = False,
         emit_obfuscation_mapping = False,
         debug_info_file = -1,
         use_apple_support = True,
-        resolve_upstream_reachability_metadata = False,
+        emit_cc_info = False,
         output_directory = False,
         cc_toolchain_flags = False,
         **kwargs):
@@ -142,6 +143,7 @@ def native_image(
             parameter.
             Accepted values map to `native-image -O<value>`: `0` (no optimization), `b` (fast build), `s` (size),
             `1`, `2`, or `3`; an empty string passes no flag.
+        emit_cc_info: Expose C headers and CcInfo in a target-specific directory for shared libraries.
         shared_library: Build a shared library binary instead of an executable.
         static_zlib: A cc_library or cc_import target that provides zlib as a static library.
             On Linux, this is used when Graal statically links zlib into the binary, e.g. with
@@ -175,7 +177,7 @@ def native_image(
         layers: Parent GraalVM Native Image layer(s) to consume via `--layer-use`. Today accepts at most 1 entry. Entries must be `native_image_layer` targets.
         emit_intermediate_dir: If True, preserve native-image's intermediate build directory as a TreeArtifact output (exposed via `OutputGroupInfo(intermediate_dir=...)`) and pass `-H:TempDirectory=<path>` to direct native-image to use it. Enables downstream rules (e.g., staticlib repackers) to consume the intermediate `<image>.o` file.
         emit_obfuscation_mapping: If True, declare `<image-name>.obfuscation-mapping.json` (the obfuscation symbol map native-image writes next to the binary when `-H:AdvancedObfuscation=export-mapping` is set) as an output, exposed via `OutputGroupInfo(obfuscation_mapping=...)`. Not added to `DefaultInfo.files` (the map can be tens of MiB). Opt-in: the caller must also pass `-H:AdvancedObfuscation=export-mapping` in `extra_args` in tandem, or the declared output is never written and the build fails.
-        debug_info_file: Whether to declare the separate `<image-name>.debug` file that `-g` builds write on Linux, so Bazel keeps it next to the binary for `gdb`. `-1` (default) declares it automatically for debug builds on Linux with GraalVM 23 or newer, unless `extra_args` contains `-H:-StripDebugInfo`; `1` always declares it; `0` never does. Exposed in the default outputs, runfiles and `OutputGroupInfo(debug_info=...)`.
+        debug_info_file: Whether to declare the separate `<image-name>.debug` file that `-g` builds write on Linux, so Bazel keeps it next to the binary for `gdb`. `-1` (default) declares it automatically for debug builds on Linux with GraalVM 23 or newer, unless `extra_args` contains `-H:-StripDebugInfo`; `1` always declares it; `0` never does. Available in runfiles and the `debug_info` output group. Only explicit `1` adds it to default files.
         use_apple_support: On macOS, run `native-image` through `apple_support`, which needs a full Xcode installation. Set to `False` to build without Xcode, e.g. with a `toolchains_llvm` C toolchain. Defaults to `True`.
         resolve_upstream_reachability_metadata: Whether to resolve curated reachability metadata for the Maven coordinates this image transitively depends on; Defaults to `False`.
         output_directory: Return the complete Native Image output directory, including generated headers, libraries, and requested reports. The target is a directory artifact for packaging. executable_name selects the image basename.
@@ -222,6 +224,7 @@ def native_image(
         debug = debug,
         optimization_mode = optimization_mode,
         shared_library = shared_library,
+        emit_cc_info = True if extra_headers else emit_cc_info,
         data = data,
         additional_inputs = additional_inputs,
         configuration_file_directories = configuration_file_directories,

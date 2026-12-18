@@ -111,10 +111,9 @@ register_toolchains("@graalvm//:sdk")
 
 ### Platform-aware toolchain registration (bzlmod)
 
-By default, `gvm.graalvm(...)` generates JDK + native-image toolchains for **every**
-supported platform (`linux-x64`, `linux-aarch64`, `macos-x64`, `macos-aarch64`,
-`windows-x64`) and exposes them through a single `graalvm_toolchains` aggregator.
-Register them all with one line:
+Existing builds register the host SDK by default. For remote execution on other
+platforms, replace the host registration above with the following in your module.
+This example uses the development version of the rules.
 
 ```starlark
 gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
@@ -122,6 +121,7 @@ gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
 gvm.graalvm(
     name = "graalvm",
     version = "23.0.0",
+    platforms = ["all"],
     distribution = "ce",
     java_version = "23",
 )
@@ -130,12 +130,9 @@ use_repo(gvm, "graalvm", "graalvm_toolchains")
 register_toolchains("@graalvm_toolchains//:all")
 ```
 
-This is the recommended setup for both local host builds and remote build execution
-(RBE). Registering every platform is **free for host-only builds**: Bazel only fetches
-the GraalVM SDK for a platform whose toolchain is actually selected, so a local build
-downloads exactly one SDK while RBE workers resolve the toolchain matching their
-platform. Toolchain resolution picks the right one via
-`target_compatible_with`/`exec_compatible_with` constraints.
+Bazel fetches toolchains on demand. Choose platforms that have a published SDK
+for your version and distribution. Native Image needs a matching execution
+platform for each target.
 
 To narrow the set, use the `platforms` attribute:
 

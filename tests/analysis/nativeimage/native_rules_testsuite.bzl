@@ -32,37 +32,55 @@ _HELPER_TAGS = ["manual"]
 # anything in `attr_values` to the generated test target.
 _ANALYSIS_TEST_ATTRS = {"size": "small"}
 
-# Test: `gvm_modern_nativeimage`
-# ---
-# Verifies that the new Native Image rules behave as expected, and produce identical binary
-# outputs to the previous rules.
-
-# buildifier: disable=unused-variable
+# Exercise the public positional signature from 0.12 and the legacy one-file contract.
 def _test_gvm_modern_nativeimage(name):
-    java_library(
-        name = "%s_java" % name,
-        srcs = ["Main.java"],
-    )
+    java_library(name = name + "_java", srcs = ["Main.java"])
     native_image(
-        name = "%s_native" % name,
-        main_class = "Main",
-        deps = [":%s_java" % name],
+        name + "_native",
+        [":" + name + "_java"],
+        "Main",
+        "%target%-bin",
+        None,
+        None,
+        None,
+        [],
+        [],
+        [],
+        False,
+        "2",
+        False,
+        None,
+        [],
+        [],
+        [],
+        ["-Dlegacy.option=ok"],
+        tags = _HELPER_TAGS,
     )
-    analysis_test(
-        name = name,
-        impl = _test_gvm_default_nativeimage_tool_impl,
-        target = "%s_native" % name,
-        attr_values = _ANALYSIS_TEST_ATTRS,
-    )
+    analysis_test(name = name, impl = _legacy_signature_impl, target = name + "_native", attr_values = _ANALYSIS_TEST_ATTRS)
 
-# buildifier: disable=unused-variable
-def _test_gvm_default_nativeimage_tool_impl(env, target):
-    env.expect.that_target(target).default_outputs().contains(
-        "tests/analysis/nativeimage/test_gvm_modern_nativeimage_native-bin",
-    )
-    env.expect.that_target(target).executable().short_path_equals(
-        "tests/analysis/nativeimage/test_gvm_modern_nativeimage_native-bin",
-    )
+def _legacy_signature_impl(env, target):
+    t = env.expect.that_target(target)
+    t.action_named("NativeImage").contains_at_least_args(["--no-fallback", "-Dlegacy.option=ok"])
+    env.expect.that_int(len(target[DefaultInfo].files.to_list())).equals(1)
+
+def _test_shared_library_compatibility(name):
+    java_library(name = name + "_java", srcs = ["Main.java"])
+    native_image(name = name + "_legacy", deps = [":" + name + "_java"], shared_library = True, allow_fallback = True, tags = _HELPER_TAGS)
+    analysis_test(name = name, impl = _single_file_impl, target = name + "_legacy", attr_values = _ANALYSIS_TEST_ATTRS)
+
+def _single_file_impl(env, target):
+    env.expect.that_int(len(target[DefaultInfo].files.to_list())).equals(1)
+    env.expect.that_target(target).action_named("NativeImage").argv().not_contains("--no-fallback")
+
+def _test_shared_exports(name):
+    java_library(name = name + "_java", srcs = ["Main.java"])
+    for suffix in ["first", "second"]:
+        native_image(name = name + "_" + suffix, deps = [":" + name + "_java"], shared_library = True, emit_cc_info = True, tags = _HELPER_TAGS)
+    native.filegroup(name = name + "_pair", srcs = [":" + name + "_first", ":" + name + "_second"], output_group = "headers", tags = _HELPER_TAGS)
+    analysis_test(name = name, impl = _exports_impl, target = name + "_pair", attr_values = _ANALYSIS_TEST_ATTRS)
+
+def _exports_impl(env, target):
+    env.expect.that_int(len(target[DefaultInfo].files.to_list())).equals(8)
 
 # Test: `native_image_configuration_file_directories`
 # ---
@@ -486,7 +504,9 @@ def rules_graalvm_nativeimage_testsuite(name):
     test_suite(
         name = name,
         tests = [
-            #            _test_gvm_modern_nativeimage,
+            _test_gvm_modern_nativeimage,
+            _test_shared_library_compatibility,
+            _test_shared_exports,
             _test_native_image_configuration_file_directories,
             _test_native_image_configuration_file_directories_empty,
             _test_native_image_configuration_file_directories_mixed,

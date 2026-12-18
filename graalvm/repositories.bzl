@@ -16,8 +16,8 @@ def graalvm_repository(
         target_compatible_with = [],
         components = [],
         setup_actions = [],
-        platforms = None,
         register_all = None,
+        platforms = None,
         url = None,
         urls = None,
         strip_prefix = None,
@@ -68,7 +68,7 @@ def graalvm_repository(
         platforms: Which platforms to generate and register toolchains for. `None` (the WORKSPACE default)
           or `["host"]` generates only the host-platform toolchain; `[]` or `["all"]` generates every
           supported platform (`linux-x64`, `linux-aarch64`, `macos-x64`, `macos-aarch64`, `windows-x64`);
-          an explicit list selects a subset. The Bzlmod `gvm.graalvm` tag defaults this to all platforms.
+          an explicit list selects a subset. The Bzlmod `gvm.graalvm` tag defaults to the host.
           Registering all platforms is lazy — only the SDK of a selected toolchain is fetched — so it is
           free for host-only builds and makes RBE work out of the box.
         register_all: Deprecated alias for `platforms`. `True` ≡ `platforms = []` (all platforms);

@@ -405,6 +405,10 @@ def _configure_output_mode(ctx, args, binary, bin_postfix, gvm_toolchain = None)
             unless `shared_library=True`.
         """)
 
+    # Preserve the standalone-image guarantee on SDKs that support JVM fallback.
+    if not ctx.attr.allow_fallback:
+        args.add("--no-fallback")
+
     trimmed_basename = binary.basename
     if bin_postfix:
         trimmed_basename = trimmed_basename[0:-(len(bin_postfix))]
