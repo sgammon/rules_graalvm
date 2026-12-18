@@ -30,6 +30,31 @@ Import a prebuilt .nil bundle with its matching runtime jars and optional parent
 | <a id="native_image_layer_import-runtime_libraries"></a>runtime_libraries |  -   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 
 
+<a id="native_image_settings"></a>
+
+## native_image_settings
+
+<pre>
+load("@rules_graalvm//graalvm:defs.bzl", "native_image_settings")
+
+native_image_settings(<a href="#native_image_settings-name">name</a>, <a href="#native_image_settings-compiler_backend">compiler_backend</a>, <a href="#native_image_settings-gc">gc</a>, <a href="#native_image_settings-libc">libc</a>, <a href="#native_image_settings-march">march</a>, <a href="#native_image_settings-opt">opt</a>)
+</pre>
+
+
+
+**ATTRIBUTES**
+
+
+| Name  | Description | Type | Mandatory | Default |
+| :------------- | :------------- | :------------- | :------------- | :------------- |
+| <a id="native_image_settings-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
+| <a id="native_image_settings-compiler_backend"></a>compiler_backend |  Compiler backend to build against. Defaults to native C compiler.   | String | optional |  `"native"`  |
+| <a id="native_image_settings-gc"></a>gc |  Native Image garbage collector, e.g. serial, G1 or shenandoah.   | String | optional |  `""`  |
+| <a id="native_image_settings-libc"></a>libc |  Libc to build against. Defaults to `glibc` per GraalVM docs.   | String | optional |  `"glibc"`  |
+| <a id="native_image_settings-march"></a>march |  Native Image target CPU, e.g. compatibility or native.   | String | optional |  `""`  |
+| <a id="native_image_settings-opt"></a>opt |  Optimization mode to use. Defaults to `2` per GraalVM docs.   | String | optional |  `"2"`  |
+
+
 <a id="reachability_metadata"></a>
 
 ## reachability_metadata
@@ -95,7 +120,9 @@ native_image(<a href="#native_image-name">name</a>, <a href="#native_image-deps"
              <a href="#native_image-extra_headers">extra_headers</a>, <a href="#native_image-configuration_file_directories">configuration_file_directories</a>, <a href="#native_image-layers">layers</a>, <a href="#native_image-emit_intermediate_dir">emit_intermediate_dir</a>,
              <a href="#native_image-emit_obfuscation_mapping">emit_obfuscation_mapping</a>, <a href="#native_image-debug_info_file">debug_info_file</a>, <a href="#native_image-use_apple_support">use_apple_support</a>, <a href="#native_image-emit_cc_info">emit_cc_info</a>,
              <a href="#native_image-output_directory">output_directory</a>, <a href="#native_image-cc_toolchain_flags">cc_toolchain_flags</a>, <a href="#native_image-static_library">static_library</a>, <a href="#native_image-libc">libc</a>, <a href="#native_image-cosmo_tools">cosmo_tools</a>, <a href="#native_image-llvm_tools">llvm_tools</a>,
-             <a href="#native_image-llvm_backend">llvm_backend</a>, <a href="#native_image-gc">gc</a>, <a href="#native_image-march">march</a>, <a href="#native_image-kwargs">**kwargs</a>)
+             <a href="#native_image-llvm_backend">llvm_backend</a>, <a href="#native_image-gc">gc</a>, <a href="#native_image-reflection_configurations">reflection_configurations</a>, <a href="#native_image-jni_configurations">jni_configurations</a>,
+             <a href="#native_image-serialization_configurations">serialization_configurations</a>, <a href="#native_image-proxy_configurations">proxy_configurations</a>, <a href="#native_image-resource_configurations">resource_configurations</a>, <a href="#native_image-march">march</a>,
+             <a href="#native_image-kwargs">**kwargs</a>)
 </pre>
 
 Generates and compiles a GraalVM native image from a Java library target.
@@ -150,6 +177,11 @@ Generates and compiles a GraalVM native image from a Java library target.
 | <a id="native_image-llvm_tools"></a>llvm_tools |  Execution-platform files including opt and the LLVM runtime libraries.   |  `[]` |
 | <a id="native_image-llvm_backend"></a>llvm_backend |  Select llvm or bitcode with the Elide LLVM overlay.   |  `""` |
 | <a id="native_image-gc"></a>gc |  Native Image garbage collector, for example shenandoah.   |  `""` |
+| <a id="native_image-reflection_configurations"></a>reflection_configurations |  Additional reflection configuration files or filegroups.   |  `[]` |
+| <a id="native_image-jni_configurations"></a>jni_configurations |  Additional JNI configuration files or filegroups.   |  `[]` |
+| <a id="native_image-serialization_configurations"></a>serialization_configurations |  Additional serialization configuration files or filegroups.   |  `[]` |
+| <a id="native_image-proxy_configurations"></a>proxy_configurations |  Additional proxy configuration files or filegroups.   |  `[]` |
+| <a id="native_image-resource_configurations"></a>resource_configurations |  Additional resource configuration files or filegroups.   |  `[]` |
 | <a id="native_image-march"></a>march |  Native Image CPU target. Cosmo defaults to compatibility.   |  `""` |
 | <a id="native_image-kwargs"></a>kwargs |  Extra keyword arguments are passed to the underlying `native_image` rule.   |  none |
 
@@ -212,3 +244,48 @@ Layers are not executables, so `main_class`, `shared_library`, `executable_name`
 | <a id="native_image_layer-proxy_configuration"></a>proxy_configuration |  Proxy configuration file. Optional.   |  `None` |
 | <a id="native_image_layer-cc_toolchain_flags"></a>cc_toolchain_flags |  Pass the selected Unix C toolchain compile and link flags to Native Image.   |  `False` |
 | <a id="native_image_layer-kwargs"></a>kwargs |  Forwarded to the underlying rule.   |  none |
+
+
+<a id="native_image_shared_library"></a>
+
+## native_image_shared_library
+
+<pre>
+load("@rules_graalvm//graalvm:defs.bzl", "native_image_shared_library")
+
+native_image_shared_library(<a href="#native_image_shared_library-name">name</a>, <a href="#native_image_shared_library-deps">deps</a>, <a href="#native_image_shared_library-kwargs">**kwargs</a>)
+</pre>
+
+Build a shared library with CcInfo for Java code exporting C entry points.
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="native_image_shared_library-name"></a>name |  Library target name.   |  none |
+| <a id="native_image_shared_library-deps"></a>deps |  Java libraries containing the exported entry points.   |  none |
+| <a id="native_image_shared_library-kwargs"></a>kwargs |  Native Image attributes. Set emit_cc_info to False for a library without C headers.   |  none |
+
+
+<a id="native_image_test"></a>
+
+## native_image_test
+
+<pre>
+load("@rules_graalvm//graalvm:defs.bzl", "native_image_test")
+
+native_image_test(<a href="#native_image_test-name">name</a>, <a href="#native_image_test-deps">deps</a>, <a href="#native_image_test-main_class">main_class</a>, <a href="#native_image_test-kwargs">**kwargs</a>)
+</pre>
+
+Run a native main method as a Bazel test. A nonzero exit fails the test.
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="native_image_test-name"></a>name |  Test target name.   |  none |
+| <a id="native_image_test-deps"></a>deps |  Java libraries containing the test and its dependencies.   |  none |
+| <a id="native_image_test-main_class"></a>main_class |  Fully qualified class containing the main method.   |  none |
+| <a id="native_image_test-kwargs"></a>kwargs |  Native Image and Bazel test attributes, such as size and timeout.   |  none |

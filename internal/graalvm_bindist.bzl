@@ -389,6 +389,20 @@ def _detect_older_gvm_version(ctx):
         return version != None and _graal_version_configs.get(version) != None
     return False  # force newer resolution on java 21+
 
+def _link_local_sdk(ctx, os):
+    """Link an existing SDK without writing generated Bazel metadata into it."""
+    path = ctx.attr.local_home
+    if not (path.startswith("/") or (os == "windows" and path[1:3] in [":/", ":\\"])):
+        fail("local_home requires an absolute path")
+    home = ctx.path(path)
+    tools = ["java.exe", "javac.exe", "native-image.cmd"] if os == "windows" else ["java", "javac", "native-image"]
+    for tool in tools:
+        if not home.get_child("bin").get_child(tool).exists:
+            fail("local_home %r is missing bin/%s. Use the SDK home containing bin/." % (path, tool))
+    for entry in home.readdir():
+        if entry.basename not in ["BUILD", "BUILD.bazel", "MODULE.bazel", "MODULE.bazel.lock", "WORKSPACE", "WORKSPACE.bazel", "REPO.bazel"]:
+            ctx.symlink(entry, entry.basename)
+
 def _graal_bindist_repository_impl(ctx):
     """Implements the GraalVM repository rule (`graalvm_repository`)."""
 
@@ -413,92 +427,95 @@ def _graal_bindist_repository_impl(ctx):
     # `urls`, or `url_per_platform`), `sha256` (or `sha256_per_platform`), and `strip_prefix`
     # (or `strip_prefix_per_platform`); the rule downloads that archive and wires it up the
     # same way as a map-resolved distribution.
-    if _is_custom_url:
+    if _is_custom_url or ctx.attr.local_home:
         platform = _platform_key or _detect_host_platform_key(ctx)
         os = platform.split("-")[0]
         archive = _OS_ARCHIVE_TYPE[os]
         version = ctx.attr.version
         java_version = ctx.attr.java_version
 
-        if ctx.attr.url_per_platform:
-            # Multi-platform form — select by the detected platform tag.
-            platform_url = ctx.attr.url_per_platform.get(platform)
-            if not platform_url:
-                fail(("`url_per_platform` does not contain an entry for '{platform}'. " +
-                      "Declared platforms: {known}. Add an entry for this host or use " +
-                      "`target_compatible_with` on the consuming targets to skip it.").format(
-                    platform = platform,
-                    known = sorted(ctx.attr.url_per_platform.keys()),
-                ))
-            urls = [platform_url]
-            sha256 = ctx.attr.sha256_per_platform.get(platform, ctx.attr.sha256)
-            strip_prefix = ctx.attr.strip_prefix_per_platform.get(platform, ctx.attr.strip_prefix)
-        elif ctx.attr.urls:
-            urls = list(ctx.attr.urls)
-            sha256 = ctx.attr.sha256
-            strip_prefix = ctx.attr.strip_prefix
+        if ctx.attr.local_home:
+            _link_local_sdk(ctx, os)
         else:
-            urls = [ctx.attr.url]
-            sha256 = ctx.attr.sha256
-            strip_prefix = ctx.attr.strip_prefix
+            if ctx.attr.url_per_platform:
+                # Multi-platform form — select by the detected platform tag.
+                platform_url = ctx.attr.url_per_platform.get(platform)
+                if not platform_url:
+                    fail(("`url_per_platform` does not contain an entry for '{platform}'. " +
+                          "Declared platforms: {known}. Add an entry for this host or use " +
+                          "`target_compatible_with` on the consuming targets to skip it.").format(
+                        platform = platform,
+                        known = sorted(ctx.attr.url_per_platform.keys()),
+                    ))
+                urls = [platform_url]
+                sha256 = ctx.attr.sha256_per_platform.get(platform, ctx.attr.sha256)
+                strip_prefix = ctx.attr.strip_prefix_per_platform.get(platform, ctx.attr.strip_prefix)
+            elif ctx.attr.urls:
+                urls = list(ctx.attr.urls)
+                sha256 = ctx.attr.sha256
+                strip_prefix = ctx.attr.strip_prefix
+            else:
+                urls = [ctx.attr.url]
+                sha256 = ctx.attr.sha256
+                strip_prefix = ctx.attr.strip_prefix
 
-        # Pre-flight URL validation — Bazel's downloader otherwise produces an opaque
-        # NullPointerException when a URL lacks an http(s) scheme (the usual case being a
-        # malformed format string). Catch the problem at the rule layer with a clear message.
-        for candidate in urls:
-            if not (candidate.startswith("http://") or candidate.startswith("https://")):
-                fail("not a url: %r (expected http:// or https://)" % candidate)
+            # Pre-flight URL validation — Bazel's downloader otherwise produces an opaque
+            # NullPointerException when a URL lacks an http(s) scheme (the usual case being a
+            # malformed format string). Catch the problem at the rule layer with a clear message.
+            for candidate in urls:
+                if not (candidate.startswith("http://") or candidate.startswith("https://")):
+                    fail("not a url: %r (expected http:// or https://)" % candidate)
 
-        # Accept hashes with a leading "sha256:" multihash/OCI-style prefix — common when
-        # pasting from OCI manifests or `sha256sum --tag` output. Strip it so Bazel's
-        # downloader sees the bare hex digest it expects.
-        if sha256 and sha256.startswith("sha256:"):
-            sha256 = sha256[len("sha256:"):]
+            # Accept hashes with a leading "sha256:" multihash/OCI-style prefix — common when
+            # pasting from OCI manifests or `sha256sum --tag` output. Strip it so Bazel's
+            # downloader sees the bare hex digest it expects.
+            if sha256 and sha256.startswith("sha256:"):
+                sha256 = sha256[len("sha256:"):]
 
-        if not sha256:
-            # buildifier: disable=print
-            print("rules_graalvm: custom GraalVM URL '%s' has no sha256; downloads will not be hermetic." % urls[0])
-
-        dist_label = "GraalVM (custom URL)"
-        if ctx.attr.distribution == "oracle":
-            dist_label = "Oracle GraalVM (custom URL)"
-        elif ctx.attr.distribution in ("ce", "community"):
-            dist_label = "GraalVM CE (custom URL)"
-        ctx.report_progress("Downloading %s %s" % (dist_label, version))
-
-        ctx.download_and_extract(
-            url = urls,
-            sha256 = sha256,
-            stripPrefix = strip_prefix,
-        )
-
-        install_elide_addons(ctx, platform)
-
-        # Maven resource bundle: download + extract under `maven-bundle/`, hash-verified by
-        # `maven_resource_bundle_sha256` (hermetic + hash-locked when provided). Exposed as the
-        # `maven_resource_bundle` filegroup in the generated BUILD (below).
-        if ctx.attr.maven_resource_bundle:
-            bundle_sha256 = ctx.attr.maven_resource_bundle_sha256
-            if bundle_sha256 and bundle_sha256.startswith("sha256:"):
-                bundle_sha256 = bundle_sha256[len("sha256:"):]
-            if not bundle_sha256:
+            if not sha256:
                 # buildifier: disable=print
-                print("rules_graalvm: maven_resource_bundle '%s' has no sha256; download will not be hermetic." % ctx.attr.maven_resource_bundle)
-            ctx.report_progress("Downloading GraalVM Maven resource bundle")
+                print("rules_graalvm: custom GraalVM URL '%s' has no sha256; downloads will not be hermetic." % urls[0])
+
+            dist_label = "GraalVM (custom URL)"
+            if ctx.attr.distribution == "oracle":
+                dist_label = "Oracle GraalVM (custom URL)"
+            elif ctx.attr.distribution in ("ce", "community"):
+                dist_label = "GraalVM CE (custom URL)"
+            ctx.report_progress("Downloading %s %s" % (dist_label, version))
+
             ctx.download_and_extract(
-                url = [ctx.attr.maven_resource_bundle],
-                output = "maven-bundle",
-                sha256 = bundle_sha256,
+                url = urls,
+                sha256 = sha256,
+                stripPrefix = strip_prefix,
             )
-            maven_bundle_build = "\n".join([
-                "",
-                "filegroup(",
-                '    name = "maven_resource_bundle",',
-                '    srcs = glob(["maven-bundle/**"], allow_empty = True),',
-                '    visibility = ["//visibility:public"],',
-                ")",
-                "",
-            ])
+
+            install_elide_addons(ctx, platform)
+
+            # Maven resource bundle: download + extract under `maven-bundle/`, hash-verified by
+            # `maven_resource_bundle_sha256` (hermetic + hash-locked when provided). Exposed as the
+            # `maven_resource_bundle` filegroup in the generated BUILD (below).
+            if ctx.attr.maven_resource_bundle:
+                bundle_sha256 = ctx.attr.maven_resource_bundle_sha256
+                if bundle_sha256 and bundle_sha256.startswith("sha256:"):
+                    bundle_sha256 = bundle_sha256[len("sha256:"):]
+                if not bundle_sha256:
+                    # buildifier: disable=print
+                    print("rules_graalvm: maven_resource_bundle '%s' has no sha256; download will not be hermetic." % ctx.attr.maven_resource_bundle)
+                ctx.report_progress("Downloading GraalVM Maven resource bundle")
+                ctx.download_and_extract(
+                    url = [ctx.attr.maven_resource_bundle],
+                    output = "maven-bundle",
+                    sha256 = bundle_sha256,
+                )
+                maven_bundle_build = "\n".join([
+                    "",
+                    "filegroup(",
+                    '    name = "maven_resource_bundle",',
+                    '    srcs = glob(["maven-bundle/**"], allow_empty = True),',
+                    '    visibility = ["//visibility:public"],',
+                    ")",
+                    "",
+                ])
 
         bin_tail = ""
         shell_tail = ""
@@ -967,7 +984,7 @@ workspace(name = \"{name}\")
     if hasattr(ctx, "repo_metadata"):
         # Installing components and running setup actions invokes the GraalVM Updater, which may
         # download artifacts that aren't pinned by a checksum.
-        return ctx.repo_metadata(reproducible = not ctx.attr.components and not ctx.attr.setup_actions)
+        return ctx.repo_metadata(reproducible = not ctx.attr.local_home and not ctx.attr.components and not ctx.attr.setup_actions)
     return None
 
 _graalvm_bindist_repository = repository_rule(
@@ -1100,6 +1117,7 @@ set (a warning is emitted if absent). Otherwise used only as a fallback when a m
 version is missing its per-platform hash.
 """,
         ),
+        "local_home": attr.string(doc = "Absolute path to an existing host GraalVM home."),
         "url": attr.string(
             mandatory = False,
             doc = """
@@ -1328,11 +1346,29 @@ def graalvm_repository(
     # toolchain config repo auto-detects the host); a non-empty list selects multi-platform mode.
     extra_platforms = _resolve_platforms(platforms, register_all)
 
+    custom_download = any([kwargs.get(k) for k in [
+        "url",
+        "urls",
+        "url_per_platform",
+        "sha256",
+        "sha256_per_platform",
+        "strip_prefix",
+        "strip_prefix_per_platform",
+        "maven_resource_bundle",
+        "maven_resource_bundle_sha256",
+    ]])
+    if kwargs.get("local_home"):
+        if platforms and platforms != ["host"] or register_all:
+            fail("local_home supports only the host platform")
+        if components or setup_actions or distribution in ("elide", "elide-ee", "elide-ce") or custom_download:
+            fail("local_home cannot be combined with SDK downloads or setup actions")
+        extra_platforms = []
+
     addons = kwargs.get("elide_addons", [])
     if distribution in ("elide", "elide-ce", "elide-ee"):
-        if java_version != "25" or components:
+        if java_version != "25" or components or setup_actions:
             fail("Elide requires java_version = '25' and Maven dependencies instead of gu components")
-        if any([kwargs.get(k) for k in ["url", "urls", "url_per_platform", "sha256", "sha256_per_platform", "strip_prefix", "strip_prefix_per_platform", "maven_resource_bundle"]]):
+        if custom_download:
             fail("Elide uses pinned SDK and Maven downloads. Do not mix it with custom URLs or hashes.")
         sdk = elide_distribution(name, version, "ee" if distribution == "elide-ee" else "ce", platforms or [], addons)
         kwargs.update(sdk)

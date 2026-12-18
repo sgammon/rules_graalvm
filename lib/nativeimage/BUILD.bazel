@@ -25,6 +25,7 @@ bzl_library(
     srcs = ["//internal/native_image:builder.bzl"],
     deps = [
         ":argutil",
+        ":settings",
         "@rules_cc//cc/common",
     ],
 )

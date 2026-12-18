@@ -6,7 +6,7 @@ name: Scorecard
   push:
     branches: ["main"]
 
-permissions: read-all
+permissions: {}
 
 jobs:
   analysis:

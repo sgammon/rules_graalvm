@@ -1,113 +1,77 @@
 # GraalVM Rules for Bazel
 
-![Bazel 8](https://img.shields.io/badge/Bazel%208-black?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMiIgZGF0YS1uYW1lPSJMYXllciAyIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0My41NyA0My4zNyI%2BCiAgPGRlZnM%2BCiAgICA8c3R5bGU%2BCiAgICAgIC5jbHMtMSB7CiAgICAgICAgZmlsbDogIzAwNDMwMDsKICAgICAgfQoKICAgICAgLmNscy0yIHsKICAgICAgICBmaWxsOiAjMDA3MDFhOwogICAgICB9CgogICAgICAuY2xzLTMgewogICAgICAgIGZpbGw6ICM0M2EwNDc7CiAgICAgIH0KCiAgICAgIC5jbHMtNCB7CiAgICAgICAgZmlsbDogIzc2ZDI3NTsKICAgICAgfQogICAgPC9zdHlsZT4KICA8L2RlZnM%2BCiAgPGcgaWQ9IkxheWVyXzEtMiIgZGF0YS1uYW1lPSJMYXllciAxIj4KICAgIDxwYXRoIGNsYXNzPSJjbHMtMiIgZD0ibTIxLjc4LDMyLjY4djEwLjY5bC0xMC44OS0xMC44OXYtMTAuNjlsMTAuODksMTAuODlaIi8%2BCiAgICA8cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Im0yMS43OCwzMi42OGwxMC45LTEwLjg5djEwLjY5bC0xMC45LDEwLjg5di0xMC42OVoiLz4KICAgIDxwYXRoIGNsYXNzPSJjbHMtMyIgZD0ibTEwLjg5LDIxLjc5djEwLjY5TDAsMjEuNTh2LTEwLjY5bDEwLjg5LDEwLjlaIi8%2BCiAgICA8cGF0aCBjbGFzcz0iY2xzLTMiIGQ9Im00My41NywxMC44OXYxMC42OWwtMTAuODksMTAuOXYtMTAuNjlsMTAuODktMTAuOVoiLz4KICAgIDxwYXRoIGNsYXNzPSJjbHMtMyIgZD0ibTIxLjc4LDMyLjY4bC0xMC44OS0xMC44OSwxMC44OS0xMC45LDEwLjksMTAuOS0xMC45LDEwLjg5WiIvPgogICAgPHBhdGggY2xhc3M9ImNscy00IiBkPSJtMTAuODksMjEuNzlMMCwxMC44OSwxMC44OSwwbDEwLjg5LDEwLjg5LTEwLjg5LDEwLjlaIi8%2BCiAgICA8cGF0aCBjbGFzcz0iY2xzLTQiIGQ9Im0zMi42OCwyMS43OWwtMTAuOS0xMC45TDMyLjY4LDBsMTAuODksMTAuODktMTAuODksMTAuOVoiLz4KICA8L2c%2BCjwvc3ZnPg%3D%3D&logoColor=gray)
+Build native executables and C libraries from JVM applications, or use GraalVM as your Java toolchain on Linux, macOS and Windows.
+
+[![Bazel Central Registry](https://img.shields.io/badge/Bazel%20Central%20Registry-rules__graalvm-247143)](https://registry.bazel.build/modules/rules_graalvm)
 [![CI](https://github.com/sgammon/rules_graalvm/actions/workflows/on.push.yml/badge.svg)](https://github.com/sgammon/rules_graalvm/actions/workflows/on.push.yml)
-[![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-v1.4-ff69b4.svg)](CODE_OF_CONDUCT.md)
+[![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-v1.4-ff69b4.svg)](.github/CODE_OF_CONDUCT.md)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/8287/badge)](https://www.bestpractices.dev/projects/8287)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/sgammon/rules_graalvm/badge)](https://securityscorecards.dev/viewer/?uri=github.com/sgammon/rules_graalvm)
 
----
-
-> Latest release: [`0.12.0`](https://registry.bazel.build/modules/rules_graalvm)
-
-Use [GraalVM](https://graalvm.org) with [Bazel](https://bazel.build) to:
-
-- [Build native binaries from polyglot apps](./docs/native-image.md)
-- [Build native shared libraries from Java or polyglot code](./docs/shared-libraries.md)
-- [Use GraalVM as a Bazel Java toolchain](./docs/toolchain.md)
-- [Easily use GraalVM Maven artifacts](./docs/maven-artifacts.md)
-- [Resolve upstream reachability metadata for native images](./docs/reachability-metadata.md)
-- [Install components with `gu`](./docs/components.md)
-
-**Additional features:**
-
-- [Example projects for all use cases](./docs/examples.md)
-- [Hermetic compilation on all platforms](./docs/hermeticity.md)
-- [Run tools from GraalVM directly](./docs/binary-targets.md)
-- [Support for Bazel 7-9 (Bzlmod)](./docs/modern-bazel.md)
-- [Legacy API, drop-in replacement for `rules_graal`](./docs/legacy-bazel.md)
-- Support for macOS, Linux, Windows (including Native Image!) ([support matrix](./docs/modern-bazel.md))
-- Support for the latest modern GraalVM releases (Community Edition and Oracle GraalVM)
-
-## Getting Started
-
-- [Installation](#installation)
-- [Examples](#examples)
-- [Usage: Java Toolchains](#usage-java-toolchains)
-- [Usage: Native Image](#usage-native-image-modern-bazel)
-- [Usage: Native Image (legacy API)](#usage-native-image-legacy-bazel)
-- [Hermeticity & Strictness](#hermeticity-strictness)
-- [GraalVM Toolchains](#graalvm-toolchains)
+[Native Image](./docs/native-image.md) · [Shared libraries](./docs/shared-libraries.md) · [Java toolchains](./docs/toolchain.md) · [Examples](./docs/examples.md) · [Contributing](./.github/CONTRIBUTING.md)
 
 ## Installation
 
-> API docs for [`graalvm_repository`](./api/repositories.md)
-
-**Via `WORKSPACE.bazel`:**
-
-| Artifact                   | SHA256 |
-| -------------------------- | ------ |
-| `rules_graalvm-0.12.0.zip` | ``     |
-| `rules_graalvm-0.12.0.tgz` | ``     |
-
-```starlark
-http_archive(
-    name = "rules_graalvm",
-    sha256 = "",
-    strip_prefix = "rules_graalvm-0.12.0",
-    urls = [
-        "https://github.com/sgammon/rules_graalvm/releases/download/v0.12.0/rules_graalvm-0.12.0.zip",
-    ],
-)
-```
-
-```starlark
-load("@rules_graalvm//graalvm:repositories.bzl", "graalvm_repository")
-```
-
-```starlark
-graalvm_repository(
-    name = "graalvm",
-    distribution = "ce",  # `oracle`, `ce`, or `community`
-    java_version = "23",  # `17`, `20`, `22`, `23`, etc.
-    version = "23.0.0",  # pass graalvm or specific jdk version supported by gvm
-)
-```
-
-```starlark
-load("@rules_graalvm//graalvm:workspace.bzl", "register_graalvm_toolchains", "rules_graalvm_repositories")
-```
-
-```starlark
-rules_graalvm_repositories()
-
-register_graalvm_toolchains()
-```
-
-**Or, via `MODULE.bazel`:**
-
-| Artifact                   | Integrity value |
-| -------------------------- | --------------- |
-| `rules_graalvm-0.12.0.zip` | ``              |
-| `rules_graalvm-0.12.0.tgz` | ``              |
+Add the [published module](https://registry.bazel.build/modules/rules_graalvm) to `MODULE.bazel`.
 
 ```starlark
 bazel_dep(name = "rules_graalvm", version = "0.12.0")
-```
+bazel_dep(name = "rules_java", version = "9.1.0")
 
-```starlark
 gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
-
 gvm.graalvm(
     name = "graalvm",
-    version = "23.0.0",  # pass graalvm or specific jdk version supported by gvm
-    distribution = "ce",  # `oracle`, `ce`, or `community`
-    java_version = "23",  # `17`, `20`, `22`, `23`, etc.
+    distribution = "ce",
+    java_version = "23",
+    version = "23.0.0",
 )
 use_repo(gvm, "graalvm")
-register_toolchains("@graalvm//:jvm")
-register_toolchains("@graalvm//:sdk")
+register_toolchains("@graalvm//:jvm", "@graalvm//:sdk")
 ```
+
+Choose `version` for the distribution release and `java_version` for the JDK feature level.
+See the [repository API](./docs/api/repositories.md), [legacy setup](./docs/legacy-bazel.md)
+and [Bazel support matrix](./docs/modern-bazel.md).
+
+### Build your first native executable
+
+Install the C compiler and development headers for your platform. Create
+`Main.java` next to `MODULE.bazel`.
+
+```java
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello, GraalVM!");
+    }
+}
+```
+
+Create `BUILD.bazel` in the same directory.
+
+```starlark
+load("@rules_java//java:defs.bzl", "java_library")
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+
+java_library(name = "main", srcs = ["Main.java"])
+
+native_image(
+    name = "main-native",
+    main_class = "Main",
+    deps = [":main"],
+)
+```
+
+Run `bazel run //:main-native`. The executable prints `Hello, GraalVM!`.
+
+### Upgrading an existing build
+
+**In this checkout** you can also select [Elide GraalVM](./docs/elide.md)
+with matching JavaScript and Python artifacts, use [a local SDK](./docs/toolchain.md#local-sdk)
+or run the project build with [Banda](./docs/banda.md). These additions are pending release.
+
+Existing targets keep their host SDK, output names and single-file defaults.
+You can adopt the new features independently. See the [upgrade guide](./docs/upgrading.md)
+for examples and compatibility checks.
 
 ### Platform-aware toolchain registration (bzlmod)
 
@@ -193,99 +157,30 @@ for Bazel 7-9.
 
 ## Usage: Java Toolchains
 
-You can use the `graalvm_repository` as a Java toolchain, by registering it like below:
-
-**Via `WORKSPACE.bazel`:**
-
-```starlark
-load("@rules_graalvm//graalvm:workspace.bzl", "register_graalvm_toolchains", "rules_graalvm_repositories")
-```
-
-```starlark
-rules_graalvm_repositories()
-
-register_graalvm_toolchains()
-```
-
-**Via Bzlmod:**
-
-```starlark
-register_toolchains("@graalvm//:jvm")
-register_toolchains("@graalvm//:sdk")
-```
-
-**To _use_ the toolchain, add this to your `.bazelrc`:**
-
-```
-build --extra_toolchains=@graalvm//:toolchain
-build --java_runtime_version=graalvm_22
-```
-
-> **Note**
-> If you name your repository `example` and set the Java version to `21`, your `java_runtime_version` would be `example_21`.
+The installation above registers the SDK. To run Java binaries with the same
+JDK, add `build --java_runtime_version=graalvm_23` to `.bazelrc`. Use your
+`toolchain_prefix` and Java feature version if they differ. See the
+[Java toolchain guide](./docs/toolchain.md) for compiler configuration.
 
 <a id="usage-native-image-modern-bazel"></a>
 
 ## Usage: Native Image
 
-> API docs for [`native_image`](./api/defs.md)
+The [first example](#build-your-first-native-executable) uses the registered
+toolchain. A target can also override the compiler executable with
+`native_image_tool`. Keep the SDK registered so the action has its runtime
+files. See the [Native Image guide](./docs/native-image.md) and
+[API reference for this checkout](./docs/api/defs.md).
 
-**In a `BUILD.bazel` file:**
-
-```python
-load("@rules_java//java:defs.bzl", "java_library")
-load("@rules_graalvm//graalvm:defs.bzl", "native_image")
-
-java_library(
-    name = "main",
-    srcs = glob(["Main.java"]),
-)
-
-native_image(
-    name = "main-native",
-    deps = [":main"],
-    main_class = "Main",
-    native_image_tool = "@graalvm//:native-image",
-)
-```
-
-### Native image toolchains
-
-It is supported to specify the `native-image` tool as above, using the `native_image_tool` attribute
-on your target. In fact, you _must_ do this _unless_ you register the GraalVM toolchains as shown in
-the installation instructions.
-
-When using toolchains, the `native_image_tool` attribute can be omitted, which delegates to Bazel's
-toolchain system to resolve the tool:
-
-**Resolve via toolchains:**
-
-```python
-native_image(
-    name = "main-native",
-    deps = [":main"],
-    main_class = "Main",
-)
-```
-
-**Or point to a specific `native-image` tool:**
-
-```python
-native_image(
-    name = "main-native",
-    deps = [":main"],
-    main_class = "Main",
-    native_image_tool = "@graalvm//:native-image",
-)
-```
+For packaging in this checkout, `output_directory = True` produces a directory
+containing the image and adjacent files. Give packaging its own target if other
+rules need the executable.
 
 <a id="usage-native-image-legacy-bazel"></a>
 
-For packaging a native image, set `output_directory = True`. The target produces a directory containing the image and the adjacent files written by Native Image. Set `executable_name` to select the image basename inside it. Consumers can declare the directory as a single input and read the tool's build artifact manifest when `-H:+GenerateBuildArtifactsFile` is enabled.
-
 ## Usage: Native Image (legacy API)
 
-> API docs for legacy [`native_image`](./api/legacy.md) rule
+> API docs for legacy [`native_image`](./docs/api/legacy.md) rule
 
 **In a `BUILD.bazel` file:**
 
@@ -364,17 +259,17 @@ If you are using `rules_graalvm`, let us know with a PR!
 
 <img src="./docs/images/netflix.png" alt="Netflix logo" height=50 />
 
-> Netflix apparently uses it somehow.
-
 <br />
 
-<img src="./docs/images/elide.png" alt="Elide logo" height=40 />
+<img src="./docs/images/elide.svg" alt="Elide logo" height="72" />
 
 > Elide uses `rules_graalvm` as part of the tooling for the [Elide Runtime](https://elide.dev), and for [Buildless](https://less.build).
 
 <br />
 
-[![Star History Chart](https://api.star-history.com/svg?repos=sgammon/rules_graalvm&type=Date)](https://star-history.com/#sgammon/rules_graalvm&Date)
+## Star history
+
+[![Cumulative star dates for current GitHub stargazers](./docs/images/star-history.svg)](https://github.com/sgammon/rules_graalvm/stargazers)
 
 # Acknowledgements
 

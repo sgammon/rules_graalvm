@@ -26,9 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-      deployments: write
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -48,6 +45,9 @@ jobs:
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     name: "Deploy: Docs"
     environment:
       name: github-pages

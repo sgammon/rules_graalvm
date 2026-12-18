@@ -1,6 +1,7 @@
 load(
     "@rules_graalvm//graalvm:defs.bzl",
     "native_image",
+    "native_image_test",
 )
 load(
     "@rules_java//java:defs.bzl",
@@ -57,4 +58,10 @@ java_test(
     data = [":image_directory"],
     main_class = "ImageDirectoryTest",
     use_testrunner = False,
+)
+
+native_image_test(
+    name = "hello_test",
+    main_class = "Main",
+    deps = [":java"],
 )

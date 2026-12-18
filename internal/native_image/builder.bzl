@@ -5,6 +5,7 @@ load(
     "//internal:argutil.bzl",
     _experimental_args = "experimental_args",
 )
+load("//internal/native_image:settings.bzl", "NativeImageInfo")
 
 def _configure_static_zlib_compile(ctx, args, direct_inputs):
     """Configure a static image compile against hermetic/static zlib.
@@ -61,11 +62,22 @@ def _configure_optimization_mode(ctx, args):
             format = "-O%s",
         )
 
+def _configuration_files(ctx, args, direct_inputs, field, option):
+    files = getattr(ctx.files, field) + getattr(ctx.files, field + "s")
+    if not files:
+        return False
+    paths = {}
+    for f in files:
+        if "," in f.path:
+            fail("Native Image configuration paths cannot contain commas: " + f.path)
+        paths[f.path] = True
+    direct_inputs.extend(files)
+    args.add("-H:%sConfigurationFiles=%s" % (option, ",".join(paths.keys())))
+    return True
+
 def _configure_proxy(ctx, args, direct_inputs):
     """Configure proxy settings for a Native Image build."""
-    if ctx.attr.proxy_configuration != None:
-        args.add(ctx.file.proxy_configuration, format = "-H:DynamicProxyConfigurationFiles=%s")
-        direct_inputs.append(ctx.file.proxy_configuration)
+    _configuration_files(ctx, args, direct_inputs, "proxy_configuration", "DynamicProxy")
 
 def _configure_resources(ctx, args, direct_inputs, gvm_toolchain = None):
     """Configure resource settings for a Native Image build."""
@@ -76,9 +88,7 @@ def _configure_resources(ctx, args, direct_inputs, gvm_toolchain = None):
             gvm_toolchain = gvm_toolchain,
         )
 
-    if ctx.attr.resource_configuration != None:
-        args.add(ctx.file.resource_configuration, format = "-H:ResourceConfigurationFiles=%s")
-        direct_inputs.append(ctx.file.resource_configuration)
+    _configuration_files(ctx, args, direct_inputs, "resource_configuration", "Resource")
 
 def _is_safe_execution_root_relative_directory(directory):
     """Whether `directory` is safe to hand to the builder from the exec root."""
@@ -166,18 +176,12 @@ def _configure_reflection(ctx, args, direct_inputs, propagated = None):
         format_joined = "--initialize-at-run-time=%s",
     )
 
-    if ctx.attr.reflection_configuration != None:
-        args.add(ctx.file.reflection_configuration, format = "-H:ReflectionConfigurationFiles=%s")
-        direct_inputs.append(ctx.file.reflection_configuration)
+    _configuration_files(ctx, args, direct_inputs, "reflection_configuration", "Reflection")
 
-    if ctx.attr.jni_configuration != None:
-        args.add(ctx.file.jni_configuration, format = "-H:JNIConfigurationFiles=%s")
-        direct_inputs.append(ctx.file.jni_configuration)
+    if _configuration_files(ctx, args, direct_inputs, "jni_configuration", "JNI"):
         args.add("-H:+JNI")
 
-    if ctx.attr.serialization_configuration != None:
-        args.add(ctx.file.serialization_configuration, format = "-H:SerializationConfigurationFiles=%s")
-        direct_inputs.append(ctx.file.serialization_configuration)
+    _configuration_files(ctx, args, direct_inputs, "serialization_configuration", "Serialization")
 
 def _configure_native_compiler(ctx, args, c_compiler_path, gvm_toolchain):
     """Configure native compiler and linker flags for a Native Image build."""
@@ -188,10 +192,17 @@ def _configure_native_compiler(ctx, args, c_compiler_path, gvm_toolchain):
     # configure the build optimization mode
     _configure_optimization_mode(ctx, args)
 
-    if getattr(ctx.attr, "gc", ""):
-        args.add("--gc=" + ctx.attr.gc)
-    if getattr(ctx.attr, "march", ""):
-        args.add("-march=" + ctx.attr.march)
+    gc, march = "", ""
+    for target in getattr(ctx.attr, "native_image_settings", []):
+        settings = target[NativeImageInfo]
+        gc = getattr(settings, "gc", "") or gc
+        march = getattr(settings, "march", "") or march
+    gc = getattr(ctx.attr, "gc", "") or gc
+    march = getattr(ctx.attr, "march", "") or march
+    if gc:
+        args.add("--gc=" + gc)
+    if march:
+        args.add("-march=" + march)
     elif getattr(ctx.attr, "libc", "") == "cosmo":
         args.add("-march=compatibility")
     if gvm_toolchain != None and getattr(ctx.attr, "libc", "") != "cosmo":

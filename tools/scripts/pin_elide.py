@@ -22,6 +22,13 @@ def download(path):
     return subprocess.check_output(["curl", "--fail", "--silent", "--show-error", "--retry", "2", BASE + path])
 
 
+def checksum(sidecar, name):
+    sha, filename = (part.decode("ascii") for part in sidecar.split())
+    if not re.fullmatch("[0-9a-f]{64}", sha) or filename.removeprefix("*") != name:
+        raise ValueError(name)
+    return sha
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("main", "js", "python", "replay"):
@@ -40,10 +47,7 @@ def main():
     for mode in ("asan", "msan", "tsan"):
         archives[f"graalvm-natives-{opts.main}-linux-amd64-sanitizer-{mode}.tar.xz"] = None
     for name in archives:
-        sha, filename = download(f"{opts.main}/dist/{name}.sha256").decode().split()
-        if not re.fullmatch("[0-9a-f]{64}", sha) or filename.lstrip("*") != name:
-            raise ValueError(name)
-        archives[name] = sha
+        archives[name] = checksum(download(f"{opts.main}/dist/{name}.sha256"), name)
 
     def train(ga):
         if opts.replay and ga in ("org.graalvm.truffle:truffle-replay", "org.graalvm.tools:dap-tool"):
