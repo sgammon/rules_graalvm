@@ -141,6 +141,7 @@ jobs:
             global.less.build:443
             mirror.bazel.build:443
             objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
             releases.bazel.build:443
             remote.buildbuddy.io:443
       - name: "Setup: Checkout"
@@ -449,7 +450,9 @@ jobs:
             global.less.build:443
             mirror.bazel.build:443
             objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
             releases.bazel.build:443
+            www.googleapis.com:443
             download.oracle.com:443
             gds.oracle.com:443
             remote.buildbuddy.io:443
@@ -513,6 +516,7 @@ jobs:
             objects.githubusercontent.com:443
             release-assets.githubusercontent.com:443
             releases.bazel.build:443
+            www.googleapis.com:443
             download.oracle.com:443
             gds.oracle.com:443
             remote.buildbuddy.io:443
@@ -560,6 +564,7 @@ jobs:
             github.com:80
             mirror.bazel.build:443
             objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
             releases.bazel.build:443
             www.graalvm.org:443
       - name: "Setup: Checkout"
