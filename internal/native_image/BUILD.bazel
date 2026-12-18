@@ -22,9 +22,14 @@ package(default_visibility = [
 ])
 
 exports_files([
+    "action_utils.bzl",
     "builder.bzl",
+    "cc_info.bzl",
     "classic.bzl",
     "common.bzl",
+    "layer_builder.bzl",
+    "layer_rules.bzl",
+    "native_compiler.sh",
     "rules.bzl",
     "settings.bzl",
     "toolchain.bzl",
@@ -67,4 +72,10 @@ java_binary(
     name = "sysroot_launcher",
     srcs = ["SysrootLauncher.java"],
     main_class = "build.bazel.rules_graalvm.SysrootLauncher",
+)
+
+java_binary(
+    name = "extract_layer_library",
+    srcs = ["ExtractLayerLibrary.java"],
+    main_class = "build.bazel.rules_graalvm.ExtractLayerLibrary",
 )

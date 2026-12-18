@@ -91,13 +91,15 @@ def native_image(
         optimization_mode: Behaves the same as `debug`; normally, this flag's state is managed by Bazel. Passing
             `--compilation_mode=fastbuild|opt|dbg` is sufficient to set this flag, or it can be overridden via this
             parameter.
+            Accepted values map to `native-image -O<value>`: `0` (no optimization), `b` (fast build), `s` (size),
+            `1`, `2`, or `3`; an empty string passes no flag.
         shared_library: Build a shared library binary instead of an executable.
         static_zlib: A cc_library or cc_import target that provides zlib as a static library.
             On Linux, this is used when Graal statically links zlib into the binary, e.g. with
             `-H:+StaticExecutableWithDynamicLibC`.
         c_compiler_option: Extra C compiler options to pass through `native-image`. No default; optional.
         data: Data files to make available during the compilation. No default; optional.
-        additional_inputs: Additional files to make available to the Native Image build action. `$(location)` references
+        additional_inputs: Additional files to make available to the Native Image build action. `$(execpath LABEL)` references
             to these files in `extra_args` are expanded. No default; optional.
         extra_args: Extra `native-image` args to pass. Last wins. No default; optional.
         allow_fallback: Whether to allow fall-back to a partial native image; defaults to `False`.
@@ -182,13 +184,15 @@ def graal_binary(
         optimization_mode: Behaves the same as `debug`; normally, this flag's state is managed by Bazel. Passing
             `--compilation_mode=fastbuild|opt|dbg` is sufficient to set this flag, or it can be overridden via this
             parameter.
+            Accepted values map to `native-image -O<value>`: `0` (no optimization), `b` (fast build), `s` (size),
+            `1`, `2`, or `3`; an empty string passes no flag.
         shared_library: Build a shared library binary instead of an executable.
         static_zlib: A cc_library or cc_import target that provides zlib as a static library.
             On Linux, this is used when Graal statically links zlib into the binary, e.g. with
             `-H:+StaticExecutableWithDynamicLibC`.
         c_compiler_option: Extra C compiler options to pass through `native-image`. No default; optional.
         data: Data files to make available during the compilation. No default; optional.
-        additional_inputs: Additional files to make available to the Native Image build action. `$(location)` references
+        additional_inputs: Additional files to make available to the Native Image build action. `$(execpath LABEL)` references
             to these files in `extra_args` are expanded. No default; optional.
         extra_args: Extra `native-image` args to pass. Last wins. No default; optional.
         allow_fallback: Whether to allow fall-back to a partial native image; defaults to `False`.
