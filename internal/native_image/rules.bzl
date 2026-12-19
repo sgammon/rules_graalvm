@@ -355,6 +355,11 @@ def _graal_binary_implementation(ctx, output_directory = False):
         compilation = dep[CcInfo].compilation_context
         headers = compilation.headers.to_list()
         direct_inputs.extend(headers)
+
+        # Bazel supplies implicit include roots even for archive-only libraries.
+        # Only the POSIX launcher forwards search paths for C queries.
+        if not headers or is_windows:
+            continue
         for directory in compilation.includes.to_list() + compilation.quote_includes.to_list() + compilation.system_includes.to_list() + [header.dirname for header in headers]:
             includes[directory] = True
 
@@ -425,8 +430,8 @@ def _graal_binary_implementation(ctx, output_directory = False):
     # the `cc_deps` include directories, the workspace scratch directory, and the relative PATH entries through
     # which Native Image runs `objcopy` to split debug information.
     hermetic = native_toolchain.sysroot or cosmo or ctx.attr.llvm_backend
-    if (includes or ctx.attr.workspace_tmp) and is_windows:
-        fail("cc_deps headers and workspace_tmp require a POSIX execution platform")
+    if ctx.attr.workspace_tmp and is_windows:
+        fail("workspace_tmp requires a POSIX execution platform")
     arguments = [args, extra_args]
     if (ctx.attr.isolated_build or hermetic or includes or ctx.attr.workspace_tmp or debug_info != None) and not is_windows:
         # A hermetic C toolchain carries its libc and headers in a sysroot, which its own compile and link

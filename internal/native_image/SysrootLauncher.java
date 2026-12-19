@@ -126,7 +126,7 @@ public final class SysrootLauncher {
             return;
         }
         try (Stream<Path> paths = Files.walk(root)) {
-            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toArray(Path[]::new)) {
                 Files.deleteIfExists(path);
             }
         }

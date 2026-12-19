@@ -199,9 +199,9 @@ _NATIVE_IMAGE_ATTRS = {
               "`-H:NativeLinkerOption=<archive-path>` so native-image's linker invocation pulls " +
               "it in. Use this to satisfy `@CFunction` / JNI references defined in companion " +
               "Rust / C / C++ libraries (typical `rust_static_library` outputs surface CcInfo). " +
-              "Their headers are action inputs and their include directories reach the C compiler " +
-              "of Native Image's C queries (`@CContext` directives), and their libraries' link flags " +
-              "reach its linker.",
+              "Headers are action inputs on all platforms. On POSIX, dependencies with headers " +
+              "also supply include directories for Native Image's C queries (`@CContext` directives). " +
+              "Library link flags reach the native linker.",
         providers = [[CcInfo]],
         mandatory = False,
     ),
