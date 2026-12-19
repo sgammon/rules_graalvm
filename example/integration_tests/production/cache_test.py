@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 FIXTURE = Path(__file__).resolve().parent
@@ -56,6 +57,7 @@ def check(tmp):
 
     def build(base, label, version, *flags):
         log = tmp / (label + ".json")
+        start = time.perf_counter()
         run(
             base,
             "build",
@@ -68,12 +70,14 @@ def check(tmp):
             "//:plain",
             "//:layered",
         )
+        elapsed = time.perf_counter() - start
         actions = {
             a["targetLabel"]: a
             for a in records(log)
             if a["mnemonic"] in ("NativeImage", "NativeImageLayer")
         }
-        print(label, {key: a["runner"] for key, a in actions.items()}, flush=True)
+        runners = {key: a["runner"] for key, a in actions.items()}
+        print(f"{label}: {elapsed:.2f}s {runners}", flush=True)
         for target in ("plain", "layered"):
             binary = project / "bazel-bin" / (target + "-bin")
             assert (
@@ -115,16 +119,30 @@ def check(tmp):
                 assert before == after, "Independent native binaries differ"
         warm = build("second", "warm", "v1")
         assert set(warm) == set(cold) and all(a["cacheHit"] for a in warm.values())
-        (project / "config.txt").write_text("changed")
+        spec = project / "BUILD.bazel"
+        source = project / "config.txt"
+        original = source.read_text()
+        source.write_text("changed")
         assert not build("second", "runtime", "v1")
         config = project / "bazel-bin/plain-bin.runfiles/_main/config.txt"
         assert config.read_text() == "changed"
+        if os.getenv("BENCHMARK") == "1":
+            # Repeat the same file edit with the traditional data attribute.
+            # Keep the extra native compilations out of the default CI run.
+            rules = spec.read_text()
+            spec.write_text(rules.replace("runtime_data =", "data ="))
+            source.write_text(original)
+            build("second", "data baseline", "v1")
+            source.write_text("changed")
+            rebuilt = build("second", "data edit", "v1")
+            assert set(rebuilt) == {"//:plain"} and not rebuilt["//:plain"]["cacheHit"]
+            spec.write_text(rules)
+            build("second", "restore runtime_data", "v1")
         main = project / "Main.java"
         main.write_text(main.read_text().replace(" v1", " v2"))
         edited = build("second", "application", "v2")
         assert set(edited) == {"//:plain", "//:layered"}
         assert not any(a["cacheHit"] for a in edited.values())
-        spec = project / "BUILD.bazel"
         spec.write_text(spec.read_text().replace("-Xmx128m", "-Xmx160m"))
         changed = build("second", "flags", "v2")
         assert set(changed) == {"//:plain"} and not changed["//:plain"]["cacheHit"]
