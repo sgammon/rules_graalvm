@@ -23,15 +23,12 @@ gvm.graalvm(
     name = "graalvm",
     distribution = "ce",
     java_version = "21",
+    platform_repositories = True,
     version = "21.0.2",
 )
 use_repo(
     gvm,
-    "graalvm",
+    "graalvm_toolchains",
 )
 
-register_toolchains("@graalvm//:jvm")
-
-register_toolchains("@graalvm//:sdk")
-
-register_toolchains("@graalvm//:bootstrap_runtime_toolchain")
+register_toolchains("@graalvm_toolchains//:all")

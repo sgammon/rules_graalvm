@@ -10,7 +10,7 @@ load(
     "test_suite",
 )
 load(
-    "//graalvm:defs.bzl",
+    "//graal:graal.bzl",
     "native_image",
 )
 

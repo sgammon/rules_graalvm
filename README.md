@@ -16,20 +16,22 @@ Add the [published module](https://registry.bazel.build/modules/rules_graalvm) t
 
 ```starlark
 bazel_dep(name = "rules_graalvm", version = "0.12.0")
-bazel_dep(name = "rules_java", version = "9.1.0")
+bazel_dep(name = "rules_java", version = "8.6.1")
 
 gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
 gvm.graalvm(
     name = "graalvm",
     distribution = "ce",
-    java_version = "23",
-    version = "23.0.0",
+    java_version = "21",
+    version = "21.0.2",
 )
 use_repo(gvm, "graalvm")
 register_toolchains("@graalvm//:jvm", "@graalvm//:sdk")
+register_toolchains("@graalvm//:bootstrap_runtime_toolchain")
 ```
 
-Choose `version` for the distribution release and `java_version` for the JDK feature level.
+This example uses GraalVM CE 21.0.2 with JDK 21. The bootstrap toolchain lets
+Bazel compile Java tools even when the machine has a different JDK installed.
 See the [repository API](./docs/api/repositories.md), [legacy setup](./docs/legacy-bazel.md)
 and [Bazel support matrix](./docs/modern-bazel.md).
 
@@ -61,9 +63,16 @@ native_image(
 )
 ```
 
-Run `bazel run //:main-native`. The executable prints `Hello, GraalVM!`.
+Run `bazel run --java_runtime_version=graalvm_21 //:main-native`. The executable
+prints `Hello, GraalVM!`. To keep this runtime for future builds, add
+`build --java_runtime_version=graalvm_21` to `.bazelrc`.
 
 ### Upgrading an existing build
+
+**Bazel 8 fails at `ctx.resolve_tools`?** Upgrade `rules_graalvm` from `0.11.1`
+to [`0.12.0`](https://registry.bazel.build/modules/rules_graalvm/0.12.0) and
+remove `--noincompatible_disallow_ctx_resolve_tools`. See the
+[upgrade steps](./docs/upgrading.md#bazel-8-and-rules_graalvm-011x) if the error persists.
 
 **In this checkout** you can also select [Elide GraalVM](./docs/elide.md)
 with matching JavaScript and Python artifacts, use [a local SDK](./docs/toolchain.md#local-sdk)
@@ -169,6 +178,11 @@ platform for each target.
 Use `"host"` and `"all"` on their own. Individual toolchains are available as
 `@graalvm_toolchains//:gvm_<platform>`, `:jdk_<platform>` and `:bootstrap_<platform>`.
 The host aliases are `@graalvm_toolchains//:native_image` and `:java_runtime`.
+
+If developers on different hosts build for the same remote platform, set
+`platform_repositories = True` in `gvm.graalvm` to give that SDK the same
+repository name on every client. Keep the toolchain registration above.
+You can omit `platforms` to try the naming change on the host alone.
 
 See [`example/integration_tests/bzlmod_all_platforms`](./example/integration_tests/bzlmod_all_platforms)
 for an end-to-end RBE example.

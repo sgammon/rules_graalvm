@@ -1,84 +1,54 @@
 # Usage from modern Bazel
 
-See instructions below for installation and use of `rules_graalvm` on Bazel 6 or newer, via Bazel Modules.
-Also, you can consult the **Version support matrix** at the bottom of this page to determine the bese way to use GraalVM
-with your Bazel project.
-
 ## Installation in `MODULE.bazel`
 
-```starlark
-bazel_dep(name = "rules_graalvm", version = "<version>")
-```
-
-**Toolchain registration in `WORKSPACE.bzlmod` (optional):**
+The following setup uses the [published rules](https://registry.bazel.build/modules/rules_graalvm/0.12.0).
+Use the [README example](https://github.com/sgammon/rules_graalvm#build-your-first-native-executable)
+for the matching `Main.java` and `BUILD.bazel`.
 
 ```starlark
-load("@rules_graalvm//graalvm:repositories.bzl", "graalvm_repository")
+bazel_dep(name = "rules_graalvm", version = "0.12.0")
+bazel_dep(name = "rules_java", version = "8.6.1")
 
-# graalvm_repository(name = "graalvm" ...)
-
-register_toolchains("@graalvm//:jvm")
-register_toolchains("@graalvm//:sdk")
-```
-
-## Installation in `WORKSPACE.bazel`
-
-If you don't want to use Bzlmod, you can install in a `WORKSPACE` manually:
-
-```starlark
-load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
-
-http_archive(
-    # ... paste this part from the github releases page ... #
+gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
+gvm.graalvm(
+    name = "graalvm",
+    distribution = "ce",
+    java_version = "21",
+    version = "21.0.2",
 )
-
-load("@rules_graalvm//graalvm:repositories.bzl", "graalvm_repository")
-
-graalvm_repository(
-    name = "graalvm",         # anything you want
-    version = "20.0.1",       # exact version of a GraalVM CE or Oracle GVM release
-    distribution = "oracle",  # required for newer GVM releases (`oracle`, `ce`, or `community`)
-    java_version = "20",      # java language version to use/declare
-)
+use_repo(gvm, "graalvm")
+register_toolchains("@graalvm//:jvm", "@graalvm//:sdk")
+register_toolchains("@graalvm//:bootstrap_runtime_toolchain")
 ```
 
 ## GraalVM as a Java toolchain
 
-See the [toolchains guide](./toolchain.md) for more information.
+Add `build --java_runtime_version=graalvm_21` to `.bazelrc` to use this JDK.
+For a single target, run `bazel run --java_runtime_version=graalvm_21 //:main-native`.
+Keep the runtime suffix aligned with `java_version`. Register the bootstrap
+runtime alongside the SDK and JVM so Java build tools can use the selected JDK.
 
 ## Version support matrix
 
-> **Note**
-> This version table doesn't make sense at first glance. **That's because GraalVM underwent a version scheme change**
-> after the `22.3.2` release; at this point, releases began following OpenJDK releases, so `17.0.7` and `20.0.1` are
-> _actually newer_ than `22.3.2`. `17.0.7` is a JDK17 release, while `20.0.1` is a JDK20 release (in this example). The
-> GraalVM Rules for Bazel support both schemes.
+These combinations built and ran the README program on Linux x86-64.
+They are examples for a new project. Existing projects can keep compatible
+SDKs and Java rules when upgrading.
 
-| GraalVM version     | Bazel version | `rules_graalvm`   | Native Image | Components | Windows | Java Toolchains | Hermetic | Notes                                 |
-| ------------------- | ------------- | ----------------- | ------------ | ---------- | ------- | --------------- | -------- | ------------------------------------- |
-| `21+`/`23+`         | Bazel 8       | `0.13.0+`         | ✅           | ✅         | ✅      | ✅              | ✅       | Use this doc                          |
-| `17.0.7+`/`21+`     | Bazel 7 LTS   | `0.11.0+`         | ✅           | ✅         | ✅      | ✅              | ✅       | Use this doc                          |
-| `17.0.7+`/`20.0.1+` | Bazel 7+      | `0.10.0+`         | ✅           | ✅         | ✅      | ✅              | ✅       | Use this doc                          |
-| `17.0.7+`/`20.0.1+` | Bazel 7+      | `0.9.0`           | ✅           | ⚠️         | ⚠️      | ✅              | ✅       | Use this doc                          |
-| `17.0.7+`/`20.0.1+` | Bazel 6.x     | `0.10.0+`         | ✅           | ✅         | ✅      | ✅              | ✅       | Use this doc                          |
-| `17.0.7+`/`20.0.1+` | Bazel 5.x     | `0.10.0+`         | ✅           | ✅         | ✖️      | ✅              | ✖️       | See [legacy Bazel](./legacy-bazel.md) |
-| `19.0.0`-`22.3.2`   | Bazel 5+      | `0.10.0`          | ✅           | ✅         | ✖️      | ✅              | ✖️       | See [legacy Bazel](./legacy-bazel.md) |
-| `19.0.0`-`22.3.2`   | Bazel 4.x     | [Legacy rules][1] | ✅           | ✖️         | ✖️      | ✖️              | ✖️       | Use [`rules_graal`][1]                |
+| Bazel | rules_graalvm | rules_java requested → resolved | GraalVM CE | Java runtime |
+| --- | --- | --- | --- | --- |
+| 8.1.1 | 0.12.0 | 8.6.1 → 8.6.1 | 21.0.2 | `graalvm_21` |
+| 9.4.0 | 0.12.0 | 8.6.1 → 9.1.0 | 21.0.2 | `graalvm_21` |
 
-## Java Rules Compatibility
+## Java rules compatibility
 
-When using `rules_graalvm`, your `rules_java` version must be modern enough for your selected version of Bazel. If you experience
-errors related to `rules_java`, or Java toolchains, it's worth trying a version from the table below.
+| Symptom | What to check |
+| --- | --- |
+| Failure at `ctx.resolve_tools` | [Upgrade from 0.11.x](upgrading.md#bazel-8-and-rules_graalvm-011x) and remove the temporary compatibility flag. |
+| Missing `use_header_compilation_direct_deps` on Bazel 8.1.1 | Run `bazel mod graph` to see which `rules_java` was selected. The example requests 8.6.1. Version 9.1.0 uses a newer Bazel API. |
+| Missing bootstrap runtime toolchain | Register `@graalvm//:bootstrap_runtime_toolchain` and check the runtime suffix. |
+| Unsupported Java class file version | Check the JDK producing the bytecode and the JDK in the selected GraalVM distribution. |
 
-| GraalVM version     | Bazel version | `rules_graalvm`   | `rules_java` | Notes                                                                         |
-| ------------------- | ------------- | ----------------- | ------------ | ----------------------------------------------------------------------------- |
-| `21+`/`23+`         | Bazel 8       | `0.13.0+`         | `8.0.0+`     | Supports JVM23 and later, **no support** before JVM 21                        |
-| `17.0.7+`/`21+`     | Bazel 7 LTS   | `0.11.0+`         | `7.1.0+`     | Supports JVM21, **no support** for JVM20 (use JVM17 until JVM21 is supported) |
-| `17.0.7+`/`20.0.1+` | Bazel 7+      | `0.9.0+`          | `6.4.0`      |                                                                               |
-| `17.0.7+`/`20.0.1+` | Bazel 6.x     | `0.10.0+`         | `^6.0.0`     |                                                                               |
-| `17.0.7+`/`20.0.1+` | Bazel 5.x     | `0.10.0+`         | `^5.0.0`     |                                                                               |
-| `19.0.0`-`22.3.2`   | Bazel 4.x     | [Legacy rules][1] | ?            |                                                                               |
+## Installation in `WORKSPACE.bazel`
 
-If you still can't get things working, file an issue and we can help.
-
-[1]: https://github.com/andyscott/rules_graal
+For projects still using WORKSPACE, follow the [legacy setup](legacy-bazel.md).

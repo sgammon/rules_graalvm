@@ -245,19 +245,9 @@ _NATIVE_IMAGE_ATTRS = {
         default = False,
     ),
     "relocate_polyglot_cache": attr.bool(
-        doc = "If True, point the GraalVM polyglot internal-resource cache " +
-              "(`polyglot.engine.userResourceCache`) at a subdirectory of the intermediate " +
-              "build directory rather than its default `$HOME/.cache/org.graalvm.polyglot`. " +
-              "Requires `emit_intermediate_dir = True` (the cache is written under that " +
-              "TreeArtifact); it is a silent no-op otherwise. With the optimizing Truffle " +
-              "runtime active, the native-image *builder* installs the `truffleattach` " +
-              "resource into this cache at build time; on remote executors (RBE) where " +
-              "`$HOME` and `/tmp` are not writable, the default location fails the build with " +
-              "\"resource cache folder ... is not a readable and writable directory\" " +
-              "(`JDKSupport`/`InternalResourceCache`). The intermediate dir is a declared " +
-              "output and is writable on every executor, so routing the cache there fixes it. " +
-              "Affects the builder JVM only (`-J-D`); the image's own runtime resource cache " +
-              "(resolved from the executable location) is untouched.",
+        doc = "Keep the builder JVM's polyglot resource cache under Bazel's writable outputs. " +
+              "With emit_intermediate_dir it lives inside the intermediate tree. Otherwise " +
+              "the action has its own cache directory outside the default outputs and runfiles.",
         mandatory = False,
         default = False,
     ),
@@ -442,11 +432,11 @@ def compiler_tools(ctx, toolchain):
     Returns:
         The executable, input depset and launcher configuration.
     """
-    override = ctx.executable.native_image_tool
+    override = ctx.attr.native_image_tool
     reduced = getattr(toolchain, "native_image_files", None)
     if override or ctx.attr.debug or "-g" in ctx.attr.extra_args or not reduced:
         return struct(
-            executable = override or toolchain.native_image_bin.files_to_run,
+            executable = override[DefaultInfo].files_to_run if override else toolchain.native_image_bin.files_to_run,
             files = toolchain.gvm_files[DefaultInfo].files,
             stamp = None,
             java = None,
@@ -483,7 +473,7 @@ def compiler_launcher(ctx, compiler, sysroot):
         args.add("--rules-graalvm-launcher")
         args.add(jar)
     else:
-        native_image = ctx.attr.native_image_tool[DefaultInfo].files_to_run if ctx.executable.native_image_tool else compiler.executable
+        native_image = compiler.executable
         tools = [native_image]
         if compiler.java:
             executable = compiler.java[DefaultInfo].files_to_run
