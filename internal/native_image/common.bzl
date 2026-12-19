@@ -51,7 +51,6 @@ _OPTIMIZATION_MODE_CONDITION = select({
 _NATIVE_IMAGE_ATTRS = {
     "_target_abi": attr.label(default = Label("//graalvm/nativeimage:target_abi")),
     "inherit_javac_module_flags": attr.bool(doc = "Forward JPMS exports, reads and modules from direct Java deps."),
-    "compact_sdk": attr.bool(doc = "Omit source archives, manuals and repository metadata from compiler inputs."),
     "isolated_build": attr.bool(doc = "Use a private temporary home and resource cache on Linux."),
     "runtime_data": attr.label_list(allow_files = True, doc = "Runfiles only. Never made available to Native Image."),
     "build_time_deps": attr.label_list(providers = [JavaInfo], doc = "Direct full jars for hosted features, including neverlink targets."),
@@ -320,6 +319,11 @@ _NATIVE_IMAGE_ATTRS = {
     "_windows_constraint": attr.label(
         default = Label(_WINDOWS_CONSTRAINT),
     ),
+    "_sysroot_launcher_jar": attr.label(
+        default = Label("//internal/native_image:sysroot_launcher.jar"),
+        allow_single_file = True,
+        cfg = "exec",
+    ),
     "_sysroot_launcher": attr.label(
         default = Label("//internal/native_image:sysroot_launcher"),
         executable = True,
@@ -403,20 +407,69 @@ def compiler_environment(ctx, cc_env, is_linux, output):
         env["LC_CTYPE"] = "C.UTF-8"
     return env
 
-def compiler_inputs(ctx, toolchain):
-    """Keep older custom SDKs working even when compact inputs are requested.
+def compiler_tools(ctx, toolchain):
+    """Resolve the compiler and its matching inputs together for images and layers.
 
     Args:
         ctx: Native Image rule context.
         toolchain: Resolved GraalVM SDK.
 
     Returns:
-        A depset of files for the compiler action.
+        The executable, input depset and launcher configuration.
     """
-    compact = getattr(toolchain, "native_image_files", None)
-    if ctx.attr.compact_sdk and compact and not ctx.attr.debug:
-        return compact[DefaultInfo].files
-    return toolchain.gvm_files[DefaultInfo].files
+    override = ctx.executable.native_image_tool
+    reduced = getattr(toolchain, "native_image_files", None)
+    if override or ctx.attr.debug or "-g" in ctx.attr.extra_args or not reduced:
+        return struct(
+            executable = override or toolchain.native_image_bin.files_to_run,
+            files = toolchain.gvm_files[DefaultInfo].files,
+            stamp = None,
+            java = None,
+        )
+
+    # Resolve the capability in the execution configuration, never from the
+    # target CPU or whether the client happens to have a remote cache.
+    stamp_group = getattr(toolchain, "sdk_stamp", None)
+    stamps = stamp_group[DefaultInfo].files.to_list() if stamp_group else []
+    stamp = stamps[0] if stamps else None
+    return struct(
+        executable = stamp or toolchain.native_image_bin.files_to_run,
+        files = depset(stamps) if stamp else reduced[DefaultInfo].files,
+        stamp = stamp,
+        java = getattr(toolchain, "java_bin", None),
+    )
+
+def compiler_launcher(ctx, compiler, sysroot):
+    """Run the launcher with the SDK's Java when the toolchain provides it.
+
+    Args:
+        ctx: Native Image rule context.
+        compiler: Result of compiler_tools.
+        sysroot: Path passed to the C compiler, or the empty string.
+
+    Returns:
+        The executable, helper files and argument prefix for the action.
+    """
+    args = ctx.actions.args()
+    jar = ctx.file._sysroot_launcher_jar
+    if compiler.stamp:
+        executable = compiler.stamp
+        tools = [jar]
+        args.add("--rules-graalvm-launcher")
+        args.add(jar)
+    else:
+        native_image = ctx.attr.native_image_tool[DefaultInfo].files_to_run if ctx.executable.native_image_tool else compiler.executable
+        tools = [native_image]
+        if compiler.java:
+            executable = compiler.java[DefaultInfo].files_to_run
+            tools.append(jar)
+            args.add("-cp", jar)
+            args.add("build.bazel.rules_graalvm.SysrootLauncher")
+        else:
+            executable = ctx.executable._sysroot_launcher
+        args.add(native_image.executable.path)
+    args.add(sysroot)
+    return struct(executable = executable, tools = tools, args = args)
 
 def _prepare_bin_name(
         name,

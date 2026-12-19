@@ -21,7 +21,8 @@ load(
     "//internal/native_image:common.bzl",
     "compiler_classpath",
     "compiler_environment",
-    "compiler_inputs",
+    "compiler_launcher",
+    "compiler_tools",
     _GVM_TOOLCHAIN_TYPE = "GVM_TOOLCHAIN_TYPE",
 )
 load(
@@ -51,8 +52,6 @@ _SHARED_LIB_EXT_MACOS = ".dylib"
 _SHARED_LIB_EXT_WINDOWS = ".dll"
 
 def _graal_layer_implementation(ctx):
-    graal_attr = ctx.executable.native_image_tool
-
     # Collect parent layers (0 or 1 today, per macro validation).
     parent_infos = _collect_parent_layer_infos(ctx)
     propagated = _merge_propagated_args(parent_infos, _LAYER_AUTO_PROPAGATE)
@@ -76,10 +75,10 @@ def _graal_layer_implementation(ctx):
 
     # Resolve GraalVM toolchain.
     gvm_toolchain = ctx.toolchains[_GVM_TOOLCHAIN_TYPE].graalvm
-    graal = graal_attr or gvm_toolchain.native_image_bin.files_to_run
-    transitive_inputs.append(compiler_inputs(ctx, gvm_toolchain))
+    compiler = compiler_tools(ctx, gvm_toolchain)
+    transitive_inputs.append(compiler.files)
 
-    if not graal:
+    if not compiler.executable:
         fail("""
             No `native-image` tool found. Please either define a `native_image_tool` in your target,
             or install a GraalVM `native-image` toolchain.
@@ -194,7 +193,7 @@ def _graal_layer_implementation(ctx):
 
     run_params = {
         "outputs": [layer_tree, layer_shared_lib],
-        "executable": graal,
+        "executable": compiler.executable,
         "inputs": inputs,
         "mnemonic": "NativeImageLayer",
         "env": env,
@@ -210,14 +209,11 @@ def _graal_layer_implementation(ctx):
         # own temporary directory: the launcher passes the sysroot, made absolute where the action starts.
         sysroot_params = dict(run_params)
         sysroot_params.pop("executable")
-        native_image = ctx.attr.native_image_tool[DefaultInfo].files_to_run if graal_attr else graal
-        sysroot_args = ctx.actions.args()
-        sysroot_args.add(native_image.executable.path)
-        sysroot_args.add(native_toolchain.sysroot or "")
+        launcher = compiler_launcher(ctx, compiler, native_toolchain.sysroot or "")
         graal_actions.run(
-            executable = ctx.executable._sysroot_launcher,
-            arguments = [sysroot_args, args],
-            tools = [native_image],
+            executable = launcher.executable,
+            arguments = [launcher.args, args],
+            tools = launcher.tools,
             **sysroot_params
         )
 

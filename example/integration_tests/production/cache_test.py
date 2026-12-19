@@ -24,6 +24,36 @@ def records(path):
         text = text.lstrip()[end:]
 
 
+def input_bytes(files):
+    return sum(int(i.get("digest", {}).get("sizeBytes", 0)) for i in files)
+
+
+def check_inputs(actions):
+    """Measure declared files, including the launcher, from actual compiler spawns."""
+    for target, action in sorted(actions.items()):
+        inputs = action["inputs"]
+        sdk = [i for i in inputs if "+graalvm/" in i["path"]]
+        paths = [i["path"].split("+graalvm/", 1)[1] for i in sdk]
+        assert sdk, target
+        assert not any("sysroot_launcher.runfiles/" in i["path"] for i in inputs)
+        if (
+            "--extra_execution_platforms=//:shared_sdk_host" in sys.argv
+            or "sdk-launcher" in paths
+        ):
+            assert paths == ["sdk-launcher"], (target, paths)
+        else:
+            assert "lib/modules" in paths
+            assert "lib/svm/builder/svm.jar" in paths
+            assert "lib/ct.sym" not in paths
+            assert not any(p.startswith("jmods/") for p in paths)
+
+        print(
+            f"{target}: SDK files = {len(sdk)} ({input_bytes(sdk):,} bytes), "
+            f"{len(inputs)} total inputs ({input_bytes(inputs):,} bytes)",
+            flush=True,
+        )
+
+
 def check(tmp):
     project = tmp / "consumer"
     project.mkdir()
@@ -91,6 +121,7 @@ def check(tmp):
     try:
         cold = build("first", "cold", "v1")
         assert set(cold) == {"//:plain", "//:layered", "//:libbase"}
+        check_inputs(cold)
         if executor:
             assert any(
                 a["runner"] == "remote" and not a["cacheHit"] for a in cold.values()
@@ -146,20 +177,29 @@ def check(tmp):
         spec.write_text(spec.read_text().replace("-Xmx128m", "-Xmx160m"))
         changed = build("second", "flags", "v2")
         assert set(changed) == {"//:plain"} and not changed["//:plain"]["cacheHit"]
-        # Compare keys without recompiling both binaries and a 250 MiB layer.
-        query = subprocess.check_output(
-            [
-                BAZEL,
-                "--output_base=" + str(tmp / "second"),
-                "aquery",
-                "--java_runtime_version=graalvm_25",
-                *sys.argv[1:],
-                "--@rules_graalvm//graalvm/nativeimage:target_abi=glibc-test",
-                "--output=jsonproto",
-                'mnemonic("NativeImage.*", deps(//:layered))',
-            ],
-            cwd=project,
-            text=True,
+
+        # Check both images without compiling a second pair of debug builds.
+        def aquery(*flags):
+            return subprocess.check_output(
+                [
+                    BAZEL,
+                    "--output_base=" + str(tmp / "second"),
+                    "aquery",
+                    "--java_runtime_version=graalvm_25",
+                    *sys.argv[1:],
+                    *flags,
+                    'mnemonic("NativeImage.*", deps(//:layered))',
+                ],
+                cwd=project,
+                text=True,
+            )
+
+        debug = aquery("--compilation_mode=dbg", "--output=text")
+        assert debug.count("+graalvm/lib/src.zip") == 2
+        assert "+graalvm/sdk-launcher" not in debug
+        query = aquery(
+            "--@rules_graalvm//graalvm/nativeimage:target_abi=glibc-test",
+            "--output=jsonproto",
         )
         abi_actions = [
             a

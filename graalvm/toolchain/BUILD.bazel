@@ -10,3 +10,12 @@ alias(
     name = "toolchain",
     actual = "//graalvm/toolchain/gvm:toolchain_type",
 )
+
+# Only set on execution platforms where the pinned SDK is available outside
+# the action's input tree. See docs/production.md for the worker contract.
+constraint_setting(name = "sdk_access")
+
+constraint_value(
+    name = "shared_sdk",
+    constraint_setting = ":sdk_access",
+)
