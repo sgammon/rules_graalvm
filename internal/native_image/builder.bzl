@@ -251,6 +251,10 @@ def _configure_cc_deps(ctx, args, direct_inputs):
             continue
         linker_inputs = linking_context.linker_inputs.to_list()
         for linker_input in linker_inputs:
+            # A library's own link flags (`linkopts`, a Rust archive's system libraries) belong to the
+            # final link too.
+            for flag in linker_input.user_link_flags:
+                args.add(flag, format = "-H:NativeLinkerOption=%s")
             libraries = linker_input.libraries
             if type(libraries) == type(depset([])):
                 libraries = libraries.to_list()
@@ -460,7 +464,8 @@ def _configure_common_build_options(
         c_compiler_path,
         path_list_separator,
         gvm_toolchain,
-        propagated = None):
+        propagated = None,
+        extra_args = None):
     """Emit all non-output-mode args — shared between `native_image` and `native_image_layer`.
 
     Args:
@@ -474,8 +479,12 @@ def _configure_common_build_options(
         propagated: Optional struct(initialize_at_build_time, initialize_at_run_time,
             native_features, extra_args) of values inherited from parent layers and prepended to
             this rule's values.
+        extra_args: Optional separate Args for the caller's `extra_args`. Native Image expands an
+            `@file` only on its command line, so options that name an argument file (such as the
+            SDK's `@limit-modules.args`) must not land in the param file `args` spills to.
     """
 
+    caller_args = args if extra_args == None else extra_args
     args.add("-H:+ReportExceptionStackTraces")
 
     if not ctx.attr.check_toolchains:
@@ -530,7 +539,7 @@ def _configure_common_build_options(
                 {},
             )
             if expanded_arg or not arg:
-                args.add(expanded_arg)
+                caller_args.add(expanded_arg)
 
     for arg in ctx.attr.extra_args:
         expanded_arg = ctx.expand_make_variables(
@@ -539,7 +548,7 @@ def _configure_common_build_options(
             {},
         )
         if expanded_arg or not arg:
-            args.add(expanded_arg)
+            caller_args.add(expanded_arg)
 
 def assemble_native_build_options(
         ctx,
@@ -551,7 +560,8 @@ def assemble_native_build_options(
         path_list_separator,
         gvm_toolchain = None,
         bin_postfix = None,
-        propagated = None):
+        propagated = None,
+        extra_args = None):
     """Assemble the effective arguments to `native-image` for an executable/shared-lib build.
 
     Args:
@@ -565,6 +575,7 @@ def assemble_native_build_options(
         gvm_toolchain: Resolved GraalVM toolchain, or `None` if a tool target is in use via legacy rules.
         bin_postfix: Binary postfix expected from the output file (for example, `.exe` or `.dylib`).
         propagated: Optional struct of values propagated from parent layers, prepended additively.
+        extra_args: Optional separate Args for the caller's `extra_args`, kept out of `args`' param file.
     """
     _configure_output_mode(ctx, args, binary, bin_postfix, gvm_toolchain = gvm_toolchain)
     _configure_common_build_options(
@@ -576,6 +587,7 @@ def assemble_native_build_options(
         path_list_separator,
         gvm_toolchain,
         propagated = propagated,
+        extra_args = extra_args,
     )
 
 # Exports.

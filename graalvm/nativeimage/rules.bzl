@@ -136,6 +136,9 @@ def native_image(
         proxy_configurations = [],
         resource_configurations = [],
         march = "",
+        graalvm_sdk = None,
+        extra_outputs = [],
+        workspace_tmp = False,
         **kwargs):
     """Generates and compiles a GraalVM native image from a Java library target.
 
@@ -208,6 +211,11 @@ def native_image(
         proxy_configurations: Additional proxy configuration files or filegroups.
         resource_configurations: Additional resource configuration files or filegroups.
         march: Native Image CPU target. Cosmo defaults to compatibility.
+        graalvm_sdk: Optional SDK (an SDK repository's `:gvm` target) replacing the resolved toolchain for
+            this image, with all of its declared inputs.
+        extra_outputs: File names Native Image writes beside the binary that the image loads at run time,
+            declared as outputs and provided in its runfiles and `extra_files` output group.
+        workspace_tmp: Keep Native Image's scratch files beside the outputs instead of the executor's `/tmp`.
         **kwargs: Extra keyword arguments are passed to the underlying `native_image` rule.
     """
 
@@ -309,6 +317,9 @@ def native_image(
         emit_obfuscation_mapping = emit_obfuscation_mapping,
         debug_info_file = debug_info_file,
         use_apple_support = use_apple_support,
+        graalvm_sdk = graalvm_sdk,
+        extra_outputs = extra_outputs,
+        workspace_tmp = workspace_tmp,
         **kwargs
     )
 
