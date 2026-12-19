@@ -38,6 +38,7 @@ def _gvm_impl(mctx):
             "components": all_components,
             "setup_actions": selected.setup_actions,
             "platforms": list(selected.platforms),
+            "platform_repositories": selected.platform_repositories,
         }
 
         # Forward the custom-URL attrs only when set. They are mutually exclusive with map-based
@@ -93,6 +94,10 @@ free for host-only builds.
 Use `["host"]` to generate only the host-platform toolchain, or an explicit subset such as
 `["linux-x64", "linux-aarch64"]` for a narrow / pure-RBE setup. The `"host"` and `"all"`
 sentinels may not be combined with explicit platform keys.""",
+    ),
+    "platform_repositories": attr.bool(
+        default = False,
+        doc = "Name every selected platform's SDK repository `<name>_<platform>`, the host's included, so labels and action input paths do not depend on the host and clients on different operating systems share remote cache entries.",
     ),
     "local_home": attr.string(doc = "Absolute host GraalVM home for local development."),
     "url": attr.string(
