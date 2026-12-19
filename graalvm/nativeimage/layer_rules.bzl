@@ -99,7 +99,6 @@ def native_image_layer(
         proxy_configuration = None,
         cc_toolchain_flags = False,
         inherit_javac_module_flags = False,
-        compact_sdk = False,
         isolated_build = False,
         build_time_deps = [],
         builder_jvm_flags = [],
@@ -152,7 +151,6 @@ def native_image_layer(
         resource_configuration: Resource configuration file. Optional.
         proxy_configuration: Proxy configuration file. Optional.
         inherit_javac_module_flags: Forward --add-exports, --add-reads and --add-modules from direct Java dependencies.
-        compact_sdk: Exclude SDK sources, manuals and repository metadata when supported. Debug builds retain sources.
         isolated_build: Give the Linux builder a temporary home, JVM temp directory and polyglot cache.
         build_time_deps: Direct Java implementation jars for hosted features, including neverlink dependencies.
         builder_jvm_flags: Flags for the JVM running the compiler, such as -Xmx4g.
@@ -189,7 +187,6 @@ def native_image_layer(
         resource_configuration = resource_configuration,
         proxy_configuration = proxy_configuration,
         inherit_javac_module_flags = inherit_javac_module_flags,
-        compact_sdk = compact_sdk,
         isolated_build = isolated_build,
         build_time_deps = build_time_deps,
         builder_jvm_flags = builder_jvm_flags,

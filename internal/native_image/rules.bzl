@@ -27,7 +27,8 @@ load(
     "//internal/native_image:common.bzl",
     "compiler_classpath",
     "compiler_environment",
-    "compiler_inputs",
+    "compiler_launcher",
+    "compiler_tools",
     _BAZEL_CPP_TOOLCHAIN_TYPE = "BAZEL_CPP_TOOLCHAIN_TYPE",
     _BAZEL_CURRENT_CPP_TOOLCHAIN = "BAZEL_CURRENT_CPP_TOOLCHAIN",
     _DEBUG_CONDITION = "DEBUG_CONDITION",
@@ -116,15 +117,10 @@ def _graal_binary_implementation(ctx, output_directory = False):
 
     # resolve via toolchains
     gvm_toolchain = ctx.toolchains[_GVM_TOOLCHAIN_TYPE].graalvm
+    compiler = compiler_tools(ctx, gvm_toolchain)
+    transitive_inputs.append(compiler.files)
 
-    # if a native-image tool is explicitly provided, it should override the one
-    # provided by the toolchain, but not the rest of the files it provides
-    graal = graal_attr or gvm_toolchain.native_image_bin.files_to_run
-
-    # add toolchain files to transitive inputs
-    transitive_inputs.append(compiler_inputs(ctx, gvm_toolchain))
-
-    if not graal:
+    if not compiler.executable:
         # cannot resolve via either toolchains or attributes.
         fail("""
             No `native-image` tool found. Please either define a `native_image_tool` in your target,
@@ -379,7 +375,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
         outputs.append(debug_info)
     run_params = {
         "outputs": outputs,
-        "executable": graal,
+        "executable": compiler.executable,
         "inputs": inputs,
         "mnemonic": "NativeImage",
         "env": env,
@@ -397,18 +393,15 @@ def _graal_binary_implementation(ctx, output_directory = False):
         # own temporary directory: the launcher passes the sysroot, made absolute where the action starts.
         sysroot_params = dict(run_params)
         sysroot_params.pop("executable")
-        native_image = ctx.attr.native_image_tool[DefaultInfo].files_to_run if graal_attr else graal
-        sysroot_args = ctx.actions.args()
-        sysroot_args.add(native_image.executable.path)
-        sysroot_args.add("" if cosmo else (native_toolchain.sysroot or ""))
+        launcher = compiler_launcher(ctx, compiler, "" if cosmo else (native_toolchain.sysroot or ""))
         if cosmo:
             env["RULES_GRAALVM_COSMO_BIN"] = _tool_dir(ctx.files.cosmo_tools, "x86_64-unknown-cosmo-cc")
         if ctx.attr.llvm_backend:
             env["RULES_GRAALVM_LLVM_BIN"] = _tool_dir(ctx.files.llvm_tools, "opt")
         graal_actions.run(
-            executable = ctx.executable._sysroot_launcher,
-            arguments = [sysroot_args, args],
-            tools = [native_image],
+            executable = launcher.executable,
+            arguments = [launcher.args, args],
+            tools = launcher.tools,
             **sysroot_params
         )
 

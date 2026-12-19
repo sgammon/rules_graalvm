@@ -403,12 +403,36 @@ def _link_local_sdk(ctx, os):
         if entry.basename not in ["BUILD", "BUILD.bazel", "MODULE.bazel", "MODULE.bazel.lock", "WORKSPACE", "WORKSPACE.bazel", "REPO.bazel"]:
             ctx.symlink(entry, entry.basename)
 
+# The script doubles as the immutable SDK identity. On a local symlink-based
+# sandbox its real path is inside the repository. A worker with ordinary files
+# must supply the same immutable tree and marker at the digest-specific path.
+_SDK_LAUNCHER = """#!/bin/sh
+# rules_graalvm SDK v1 {platform} {prefix}
+set -eu
+home=$(dirname "$(readlink -f "$0")")
+if [ ! -x "$home/bin/native-image" ] || [ ! -f "$home/lib/modules" ]; then
+    home=/opt/rules_graalvm/{sha}
+    if ! cmp -s "$0" "$home/sdk-launcher"; then
+        echo "Missing or mismatched GraalVM SDK at $home. Check the shared_sdk execution platform." >&2
+        exit 1
+    fi
+fi
+if [ "$#" -gt 0 ] && [ "$1" = --rules-graalvm-launcher ]; then
+    jar=$2
+    shift 2
+    exec "$home/bin/java" -cp "$jar" build.bazel.rules_graalvm.SysrootLauncher "$home/bin/native-image" "$@"
+fi
+exec "$home/bin/native-image" "$@"
+"""
+
 def _graal_bindist_repository_impl(ctx):
     """Implements the GraalVM repository rule (`graalvm_repository`)."""
 
     _platform_key = getattr(ctx.attr, "platform_key", None) or None
 
     downloads_pinned = True
+    archive_sha = None
+    archive_prefix = None
     _is_custom_url = bool(ctx.attr.url or ctx.attr.urls or ctx.attr.url_per_platform)
 
     # `maven_resource_bundle` is only meaningful for custom-URL toolchains; a map-resolved
@@ -492,6 +516,9 @@ def _graal_bindist_repository_impl(ctx):
                 stripPrefix = strip_prefix,
             )
 
+            if ctx.attr.distribution in ("elide", "elide-ce", "elide-ee") and not ctx.attr.elide_addons:
+                archive_sha = sha256
+                archive_prefix = strip_prefix
             install_elide_addons(ctx, platform)
 
             # Maven resource bundle: download + extract under `maven-bundle/`, hash-verified by
@@ -696,6 +723,8 @@ def _graal_bindist_repository_impl(ctx):
 
         archive_internal_prefix = _graal_v2_archive_internal_prefixes[os].format(**format_args)
         effective_prefix = "%s/%s" % (prefix, archive_internal_prefix)
+        archive_sha = sha or ctx.attr.sha256
+        archive_prefix = effective_prefix
         dist_label = "GraalVM CE"
         if dist_name == "oracle":
             dist_label = "Oracle GraalVM"
@@ -825,6 +854,42 @@ alias(
     if not versions.is_at_least("6", versions.get()):
         toolchain_template = _JDK_BUILD_TEMPLATE_BAZEL5
 
+    reproducible = downloads_pinned and not ctx.attr.local_home and not ctx.attr.components and not ctx.attr.setup_actions
+
+    # Keep unknown layouts, mutable homes and post-install steps on the full SDK.
+    # The stamp covers the entire extracted distribution, including the selected
+    # subtree. Never embed the output base, a clock or an unverified URL.
+    optimize = ctx.attr.enable_toolchain and reproducible and archive_sha and os == "linux" and java_version == "25"
+    sdk_args = ""
+    compiler_files = '    srcs = [":files"],'
+    stamp_files = ""
+    if optimize:
+        sdk_args = '    native_image_files = ":native_image_files",\n    sdk_stamp = ":sdk_stamp",'
+        ctx.file("sdk-launcher", _SDK_LAUNCHER.format(
+            platform = platform,
+            prefix = archive_prefix,
+            sha = archive_sha,
+        ), executable = True)
+        stamp_files = """
+filegroup(
+    name = "sdk_stamp",
+    srcs = select({
+        "@rules_graalvm//graalvm/toolchain:shared_sdk": ["sdk-launcher"],
+        "//conditions:default": [],
+    }),
+)
+"""
+
+        # Preserve both libc variants, JNI headers, the complete security
+        # configuration and the SVM builder and link libraries. HotSpot's
+        # static libjvm is distinct from SVM's required libjvm.
+        compiler_files = """    srcs = glob(["**/*"], exclude = [
+        "BUILD.bazel", "WORKSPACE", "WORKSPACE.bazel", "MODULE.bazel", "sdk-launcher",
+        "lib/src.zip", "src.zip", "man/**", "docs/**", "legal/**", "jmods/**", "lib/ct.sym",
+        "lib/static/**/libjvm.a", "lib/svm/**/*.src.zip",
+        "lib/libnative-image-agent.so", "lib/libnative-image-diagnostics-agent.so",
+    ]),"""
+
     toolchain_aliases_template = """
 # Entry Aliases
 alias(
@@ -866,7 +931,7 @@ graalvm_sdk(
     name = "gvm",
     native_image_bin = ":native-image",
     gvm_files = ":files",
-    native_image_files = ":native_image_files",
+{sdk_args}
     java_bin = ":bin-java",
     home = ":files",
     jdk_runtime = ":jdk",
@@ -893,6 +958,7 @@ alias(
         rendered_bin_aliases = rendered_bin_aliases,
         bin_java_path = rendered_bin_paths.java,
         gvm_version = version,
+        sdk_args = sdk_args,
     )
 
     # Static archives for a fully-static native-image link, exposed as cc_library targets so a
@@ -959,17 +1025,15 @@ exports_files(glob(["**/*"]))
 
 filegroup(
     name = "files",
-    srcs = glob(["**/*"]),
+    srcs = glob(["**/*"], exclude = ["sdk-launcher"]),
 )
 
 # Preserve the full home for Java, debug source lookup and SDK consumers.
 filegroup(
     name = "native_image_files",
-    srcs = glob(["**/*"], exclude = [
-        "BUILD.bazel", "WORKSPACE", "WORKSPACE.bazel", "MODULE.bazel",
-        "lib/src.zip", "src.zip", "man/**", "docs/**",
-    ]),
+{compiler_files}
 )
+{stamp_files}
 
 # Tool Targets
 {rendered_bin_targets}
@@ -987,6 +1051,8 @@ filegroup(
             aliases = ctx.attr.enable_toolchain and (toolchain_aliases_template + static_link_libs_build) or "",
             rendered_bin_targets = rendered_bin_targets,
             maven_bundle = maven_bundle_build,
+            compiler_files = compiler_files,
+            stamp_files = stamp_files,
         ),
     )
 
@@ -1000,7 +1066,7 @@ workspace(name = \"{name}\")
     if hasattr(ctx, "repo_metadata"):
         # Installing components and running setup actions invokes the GraalVM Updater, which may
         # download artifacts that aren't pinned by a checksum.
-        return ctx.repo_metadata(reproducible = downloads_pinned and not ctx.attr.local_home and not ctx.attr.components and not ctx.attr.setup_actions)
+        return ctx.repo_metadata(reproducible = reproducible)
     return None
 
 _graalvm_bindist_repository = repository_rule(

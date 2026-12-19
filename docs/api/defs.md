@@ -153,9 +153,9 @@ native_image(<a href="#native_image-name">name</a>, <a href="#native_image-deps"
              <a href="#native_image-output_directory">output_directory</a>, <a href="#native_image-cc_toolchain_flags">cc_toolchain_flags</a>, <a href="#native_image-static_library">static_library</a>, <a href="#native_image-libc">libc</a>, <a href="#native_image-cosmo_tools">cosmo_tools</a>, <a href="#native_image-llvm_tools">llvm_tools</a>,
              <a href="#native_image-llvm_backend">llvm_backend</a>, <a href="#native_image-gc">gc</a>, <a href="#native_image-reflection_configurations">reflection_configurations</a>, <a href="#native_image-jni_configurations">jni_configurations</a>,
              <a href="#native_image-serialization_configurations">serialization_configurations</a>, <a href="#native_image-proxy_configurations">proxy_configurations</a>, <a href="#native_image-resource_configurations">resource_configurations</a>, <a href="#native_image-march">march</a>,
-             <a href="#native_image-inherit_javac_module_flags">inherit_javac_module_flags</a>, <a href="#native_image-compact_sdk">compact_sdk</a>, <a href="#native_image-isolated_build">isolated_build</a>, <a href="#native_image-build_time_deps">build_time_deps</a>,
-             <a href="#native_image-builder_jvm_flags">builder_jvm_flags</a>, <a href="#native_image-runtime_data">runtime_data</a>, <a href="#native_image-runtime_jvm_flags">runtime_jvm_flags</a>, <a href="#native_image-main_module">main_module</a>, <a href="#native_image-build_output_json">build_output_json</a>,
-             <a href="#native_image-build_report">build_report</a>, <a href="#native_image-stamp">stamp</a>, <a href="#native_image-kwargs">**kwargs</a>)
+             <a href="#native_image-inherit_javac_module_flags">inherit_javac_module_flags</a>, <a href="#native_image-isolated_build">isolated_build</a>, <a href="#native_image-build_time_deps">build_time_deps</a>, <a href="#native_image-builder_jvm_flags">builder_jvm_flags</a>,
+             <a href="#native_image-runtime_data">runtime_data</a>, <a href="#native_image-runtime_jvm_flags">runtime_jvm_flags</a>, <a href="#native_image-main_module">main_module</a>, <a href="#native_image-build_output_json">build_output_json</a>, <a href="#native_image-build_report">build_report</a>, <a href="#native_image-stamp">stamp</a>,
+             <a href="#native_image-kwargs">**kwargs</a>)
 </pre>
 
 Generates and compiles a GraalVM native image from a Java library target.
@@ -217,7 +217,6 @@ Generates and compiles a GraalVM native image from a Java library target.
 | <a id="native_image-resource_configurations"></a>resource_configurations |  Additional resource configuration files or filegroups.   |  `[]` |
 | <a id="native_image-march"></a>march |  Native Image CPU target. Cosmo defaults to compatibility.   |  `""` |
 | <a id="native_image-inherit_javac_module_flags"></a>inherit_javac_module_flags |  Forward --add-exports, --add-reads and --add-modules from direct Java dependencies.   |  `False` |
-| <a id="native_image-compact_sdk"></a>compact_sdk |  Exclude SDK sources, manuals and repository metadata when supported. Debug builds retain sources.   |  `False` |
 | <a id="native_image-isolated_build"></a>isolated_build |  Give the Linux builder a temporary home, JVM temp directory and polyglot cache.   |  `False` |
 | <a id="native_image-build_time_deps"></a>build_time_deps |  Direct Java implementation jars for hosted features, including neverlink dependencies.   |  `[]` |
 | <a id="native_image-builder_jvm_flags"></a>builder_jvm_flags |  Flags for the JVM running the compiler, such as -Xmx4g.   |  `[]` |
@@ -242,7 +241,7 @@ native_image_layer(<a href="#native_image_layer-name">name</a>, <a href="#native
                    <a href="#native_image_layer-native_features">native_features</a>, <a href="#native_image_layer-debug">debug</a>, <a href="#native_image_layer-optimization_mode">optimization_mode</a>, <a href="#native_image_layer-static_zlib">static_zlib</a>, <a href="#native_image_layer-c_compiler_option">c_compiler_option</a>,
                    <a href="#native_image_layer-native_linker_option">native_linker_option</a>, <a href="#native_image_layer-cc_deps">cc_deps</a>, <a href="#native_image_layer-cc_deps_dynamic">cc_deps_dynamic</a>, <a href="#native_image_layer-data">data</a>, <a href="#native_image_layer-extra_args">extra_args</a>, <a href="#native_image_layer-allow_fallback">allow_fallback</a>,
                    <a href="#native_image_layer-check_toolchains">check_toolchains</a>, <a href="#native_image_layer-native_image_tool">native_image_tool</a>, <a href="#native_image_layer-native_image_settings">native_image_settings</a>, <a href="#native_image_layer-resource_configuration">resource_configuration</a>,
-                   <a href="#native_image_layer-proxy_configuration">proxy_configuration</a>, <a href="#native_image_layer-cc_toolchain_flags">cc_toolchain_flags</a>, <a href="#native_image_layer-inherit_javac_module_flags">inherit_javac_module_flags</a>, <a href="#native_image_layer-compact_sdk">compact_sdk</a>,
+                   <a href="#native_image_layer-proxy_configuration">proxy_configuration</a>, <a href="#native_image_layer-cc_toolchain_flags">cc_toolchain_flags</a>, <a href="#native_image_layer-inherit_javac_module_flags">inherit_javac_module_flags</a>,
                    <a href="#native_image_layer-isolated_build">isolated_build</a>, <a href="#native_image_layer-build_time_deps">build_time_deps</a>, <a href="#native_image_layer-builder_jvm_flags">builder_jvm_flags</a>, <a href="#native_image_layer-kwargs">**kwargs</a>)
 </pre>
 
@@ -289,7 +288,6 @@ Layers are not executables, so `main_class`, `shared_library`, `executable_name`
 | <a id="native_image_layer-proxy_configuration"></a>proxy_configuration |  Proxy configuration file. Optional.   |  `None` |
 | <a id="native_image_layer-cc_toolchain_flags"></a>cc_toolchain_flags |  Pass the selected Unix C toolchain compile and link flags to Native Image.   |  `False` |
 | <a id="native_image_layer-inherit_javac_module_flags"></a>inherit_javac_module_flags |  Forward --add-exports, --add-reads and --add-modules from direct Java dependencies.   |  `False` |
-| <a id="native_image_layer-compact_sdk"></a>compact_sdk |  Exclude SDK sources, manuals and repository metadata when supported. Debug builds retain sources.   |  `False` |
 | <a id="native_image_layer-isolated_build"></a>isolated_build |  Give the Linux builder a temporary home, JVM temp directory and polyglot cache.   |  `False` |
 | <a id="native_image_layer-build_time_deps"></a>build_time_deps |  Direct Java implementation jars for hosted features, including neverlink dependencies.   |  `[]` |
 | <a id="native_image_layer-builder_jvm_flags"></a>builder_jvm_flags |  Flags for the JVM running the compiler, such as -Xmx4g.   |  `[]` |
