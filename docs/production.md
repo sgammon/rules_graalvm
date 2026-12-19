@@ -35,6 +35,17 @@ native_image(
 )
 ```
 
+## Read-only home directories
+
+If Native Image fails while writing `$HOME/.cache/org.graalvm.polyglot`, set
+`relocate_polyglot_cache = True` on the affected `native_image`. Bazel gives
+the builder a writable directory for its Truffle resources. It stays out of
+the binary's default outputs and runfiles. With `emit_intermediate_dir = True`,
+the cache lives under that existing directory instead.
+
+For a Linux builder that also needs a writable home and temporary directory, use
+`isolated_build = True` on its own. Both options affect build time only.
+
 ## Compiler inputs
 
 On Linux, pinned JDK 25 distributions from the built-in catalog and Elide

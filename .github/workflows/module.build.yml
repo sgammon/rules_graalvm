@@ -243,6 +243,7 @@ jobs:
             target: sample
             action: build
             directory: "./example/integration_tests/bazel8"
+            integration_assertions: true
             labs: false
             skip: false
 
@@ -488,6 +489,11 @@ jobs:
         run: |
           echo "build --remote_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_APIKEY }}" >> local.bazelrc
           echo "build --remote_header=x-api-key=${{ secrets.BUILDLESS_APIKEY }}" >> local.bazelrc
+      - name: "Test: published README example on Bazel 8.1.1"
+        if: matrix.label == 'Bazel 8' && runner.os == 'Linux' && inputs.main
+        env:
+          USE_BAZEL_VERSION: "8.1.1"
+        run: python3 tools/scripts/check_quickstart.py
       - name: "Test: ${{ matrix.label }}"
         if: matrix.skip == false
         continue-on-error: ${{ inputs.labs }}

@@ -19,7 +19,6 @@ load(
 )
 
 def _graal_binary_classic_implementation(ctx):
-    graal_attr = ctx.attr.native_image_tool
     classpath_depset = depset(transitive = [
         dep[JavaInfo].transitive_runtime_jars
         for dep in ctx.attr.deps
@@ -28,20 +27,12 @@ def _graal_binary_classic_implementation(ctx):
     direct_inputs = ctx.files.additional_inputs[:]
     transitive_inputs = [classpath_depset]
 
-    if graal_attr != None:
-        # otherwise, use the legacy code path. the `graal` value is used in the run
-        # `executable` so it isn't listed in deps for earlier Bazel versions.
-        graal_inputs, _, _ = ctx.resolve_command(tools = [
-            graal_attr,
-        ])
-        graal = graal_inputs[0]
-        direct_inputs.append(graal)
-    else:
-        # still failed to resolve: cannot resolve via either toolchains or attributes.
-        fail("""
-            No `native-image` tool found. Please either define a `native_image_tool` in your target,
-            or install a GraalVM `native-image` toolchain.
-        """)
+    # Pass the executable and its runfiles together. Tool input order is not
+    # an API for selecting the compiler.
+    tool = ctx.attr.native_image_tool
+    graal = tool[DefaultInfo].files_to_run if tool else None
+    if not graal or not graal.executable:
+        fail("native_image_tool must provide a native-image executable")
 
     # resolve the native toolchain
     native_toolchain = _resolve_cc_toolchain(

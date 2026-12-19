@@ -465,6 +465,8 @@ def _graal_bindist_repository_impl(ctx):
         java_version = ctx.attr.java_version
 
         if ctx.attr.local_home:
+            if platform != _detect_host_platform_key(ctx):
+                fail("local_home can only provide the host SDK")
             _link_local_sdk(ctx, os)
         else:
             if ctx.attr.url_per_platform:
@@ -1492,11 +1494,13 @@ def graalvm_repository(
         **kwargs
     )
 
-    # In multi-platform mode, declare a per-platform SDK repo for each selected platform. These
-    # are fetched lazily: only the SDK for a platform whose toolchain is actually selected gets
-    # downloaded. The host platform's repo is declared here too but goes unreferenced (the host
-    # toolchain points at `@<name>//`), so it is never fetched.
-    for pk in extra_platforms:
+    # Host-only selection leaves extra_platforms empty. The config repository
+    # discovers the host later, so declare its possible names lazily without
+    # registering additional toolchains or probing the module extension host.
+    sdk_platforms = extra_platforms
+    if platform_repositories and not sdk_platforms:
+        sdk_platforms = _PLATFORM_CONSTRAINTS.keys()
+    for pk in sdk_platforms:
         _graalvm_bindist_repository(
             name = "%s_%s" % (name, pk.replace("-", "_")),
             version = version,

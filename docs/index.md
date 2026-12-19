@@ -7,17 +7,12 @@
 
 ---
 
-> Latest release: `0.12.0`
-
-> **Important**
-> Currently in beta. Feedback welcome but will probably break your build.
-
 Use [GraalVM](https://graalvm.org) from [Bazel](https://bazel.build), with support for:
 
 - [Building native image binaries](./native-image.md)
 - [Installing components with `gu`](./components.md)
 - [Using GraalVM as a Bazel Java toolchain](./toolchain.md)
-- [Support for Bazel 6, Bazel 7, and Bzlmod](./modern-bazel.md)
+- [Installation with Bzlmod](./modern-bazel.md)
 - [Support for Bazel 5, drop-in replacement for `rules_graal`](./legacy-bazel.md)
 - [Run GraalVM binaries directly](./binary-targets.md)
 - [Build native shared libraries from Java or polyglot code](./shared-libraries.md)
@@ -31,107 +26,17 @@ Use [GraalVM](https://graalvm.org) from [Bazel](https://bazel.build), with suppo
 
 ## Installation
 
-> API docs for [`graalvm_repository`](./api/repositories.md)
-
-**Via `WORKSPACE.bazel`:**
-
-| Artifact                   | SHA256 |
-| -------------------------- | ------ |
-| `rules_graalvm-0.12.0.zip` | ``     |
-| `rules_graalvm-0.12.0.tgz` | ``     |
-
-```python
-http_archive(
-    name = "rules_graalvm",
-    sha256 = "",
-    strip_prefix = "rules_graalvm-0.12.0",
-    urls = [
-        "https://github.com/sgammon/rules_graalvm/releases/download/v0.12.0/rules_graalvm-0.12.0.zip",
-    ],
-)
-```
-
-```python
-load("@rules_graalvm//graalvm:workspace.bzl", "register_graalvm_toolchains", "rules_graalvm_repositories")
-
-rules_graalvm_repositories()
-
-register_graalvm_toolchains()
-```
-
-```python
-load("@rules_graalvm//graalvm:repositories.bzl", "graalvm_repository")
-```
-
-```python
-graalvm_repository(
-    name = "graalvm",
-    distribution = "ce",  # `oracle`, `ce`, or `community`
-    java_version = "23",  # `17`, `20`, `22`, `23`, etc.
-    version = "23.0.0",  # pass graalvm or specific jdk version supported by gvm
-)
-```
-
-**Or, via `MODULE.bazel`:**
-
-| Artifact                   | Integrity value |
-| -------------------------- | --------------- |
-| `rules_graalvm-0.12.0.zip` | ``              |
-| `rules_graalvm-0.12.0.tgz` | ``              |
-
-```python
-bazel_dep(name = "rules_graalvm", version = "0.12.0")
-```
-
-```python
-gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
-
-gvm.graalvm(
-    name = "graalvm",
-    version = "23.0.0",  # pass graalvm or specific jdk version supported by gvm
-    distribution = "ce",  # `oracle`, `ce`, or `community`
-    java_version = "23",  # `17`, `20`, `22`, `23`, etc.
-)
-use_repo(gvm, "graalvm")
-register_toolchains("@graalvm//:jvm")
-register_toolchains("@graalvm//:sdk")
-```
+Start with the [published module and toolchain setup](modern-bazel.md)
+or follow the [complete Java example](https://github.com/sgammon/rules_graalvm#installation).
+For existing projects, see the [upgrade guide](upgrading.md) and
+[legacy WORKSPACE setup](legacy-bazel.md).
 
 ## Usage
 
-These rules are [documented](https://sgammon.github.io/rules_graalvm); you can find important docs at these links:
-
-- [`graalvm_repository`](./api/repositories.md): Declaring and consuming a GraalVM installation
-- [`native_image`](./api/defs.md): Building a GraalVM `native-image` from Java code
-
 ### Java Toolchains
 
-You can use the `graalvm_repository` as a Java toolchain, by registering it like below:
-
-**From `WORKSPACE.bazel`:**
-
-```python
-# graalvm_repository(...)
-```
-
-```python
-load("@rules_graalvm//graalvm:workspace.bzl", "register_graalvm_toolchains", "rules_graalvm_repositories")
-```
-
-```python
-rules_graalvm_repositories()
-
-register_graalvm_toolchains()
-```
-
-**To _use_ the toolchain, add this to your `.bazelrc`:**
-
-```
-build --extra_toolchains=@graalvm//:toolchain
-build --java_runtime_version=graalvm_20
-```
-
-Read more in the [Toolchain Guide](./toolchain.md).
+Follow the [module registration steps](modern-bazel.md) to select a GraalVM
+distribution and the [toolchain guide](toolchain.md) for Java runtime settings.
 
 ### Build a native binary on Bazel 6+
 
@@ -152,39 +57,15 @@ native_image(
     name = "main-native",
     deps = [":main"],
     main_class = "Main",
-    native_image_tool = "@graalvm//:native-image",
 )
 ```
 
 #### Native image toolchains
 
-It is supported to specify the `native-image` tool as above, using the `native_image_tool` attribute
-on your target. In fact, you _must_ do this _unless_ you register the GraalVM toolchains as shown in
-the installation instructions.
-
-When using toolchains, the `native_image_tool` attribute can be omitted, which delegates to Bazel's
-toolchain system to resolve the tool:
-
-**Resolve via toolchains:**
-
-```python
-native_image(
-    name = "main-native",
-    deps = [":main"],
-    main_class = "Main",
-)
-```
-
-**Or point to a specific `native-image` tool:**
-
-```python
-native_image(
-    name = "main-native",
-    deps = [":main"],
-    main_class = "Main",
-    native_image_tool = "@graalvm//:native-image",
-)
-```
+Leave `native_image_tool` unset to use the compiler from the selected SDK.
+For a custom compiler, pass its executable target as `native_image_tool`.
+Keep the GraalVM toolchain registered for SDK inputs. In the development
+version, Bazel also supplies the custom executable's runfiles to the action.
 
 ### Build a native binary on Bazel 5
 
