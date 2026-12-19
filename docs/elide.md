@@ -40,6 +40,21 @@ bazel run //:hello
 bazel build @graalvm_asan//:manifest @graalvm_maven//:truffle-replay
 ```
 
+## Run the Cosmopolitan example
+
+On Linux x86-64, from `example/integration_tests/elide`, run
+
+```sh
+../../../tools/banda run --run_under=@cosmocc//:bin/ape-x86_64.elf //:cosmo
+```
+
+This manual target fetches the pinned Cosmocc 5.1.0 archive. Its setup converts
+the host tools to ELF with the bundled assimilate utility. The generated
+`bazel-bin/cosmo-bin.com` remains an Actually Portable Executable (APE).
+Using the bundled loader also works on WSL without changing system binary
+format handlers. The example explicitly includes the context header required
+by the Elide compiler probes. The test prints `org.graalvm.polyglot.Context`.
+
 ## Native Image options
 
 * For a Cosmopolitan executable on Linux x86-64 use `libc = "cosmo"` and

@@ -1,5 +1,6 @@
 "Defines common properties shared by modern and legacy Native Image rules."
 
+load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 load(
@@ -48,6 +49,20 @@ _OPTIMIZATION_MODE_CONDITION = select({
 })
 
 _NATIVE_IMAGE_ATTRS = {
+    "_target_abi": attr.label(default = Label("//graalvm/nativeimage:target_abi")),
+    "inherit_javac_module_flags": attr.bool(doc = "Forward JPMS exports, reads and modules from direct Java deps."),
+    "compact_sdk": attr.bool(doc = "Omit source archives, manuals and repository metadata from compiler inputs."),
+    "isolated_build": attr.bool(doc = "Use a private temporary home and resource cache on Linux."),
+    "runtime_data": attr.label_list(allow_files = True, doc = "Runfiles only. Never made available to Native Image."),
+    "build_time_deps": attr.label_list(providers = [JavaInfo], doc = "Direct full jars for hosted features, including neverlink targets."),
+    "main_module": attr.string(doc = "JPMS module containing the entry point."),
+    "build_output_json": attr.bool(doc = "Emit Native Image build statistics in the build_output_json output group."),
+    "build_report": attr.bool(doc = "Render an offline HTML report from Native Image build statistics."),
+    "stamp": attr.int(values = [0, 1], default = 0),
+    "_report_tool": attr.label(default = Label("//internal/native_image:build_report"), executable = True, cfg = "exec"),
+    "_report_template": attr.label(default = Label("//internal/native_image:report.html"), allow_single_file = True),
+    "builder_jvm_flags": attr.string_list(doc = "JVM flags for the Native Image builder."),
+    "runtime_jvm_flags": attr.string_list(doc = "Native runtime defaults, for example -Xmx128m."),
     "classpath": attr.label_list(allow_files = [".jar"], doc = "Ordered runtime jars inherited by child images."),
     "modulepath": attr.label_list(allow_files = [".jar"], doc = "Ordered module path inherited by child images."),
     "deps": attr.label_list(
@@ -321,6 +336,14 @@ _NATIVE_IMAGE_ATTRS = {
 # Attribute set excluded from `native_image_layer` — these apply only to executable/shared-lib
 # outputs, not layer archives.
 _LAYER_EXCLUDED_ATTRS = [
+    "runtime_data",
+    "main_module",
+    "build_output_json",
+    "build_report",
+    "stamp",
+    "_report_tool",
+    "_report_template",
+    "runtime_jvm_flags",
     "main_class",
     "shared_library",
     "static_library",
@@ -346,6 +369,54 @@ _NATIVE_IMAGE_LAYER_ATTRS["directives"] = attr.string_list(
     mandatory = False,
     default = [],
 )
+
+def compiler_classpath(ctx, runtime_jars):
+    """Keep hosted jars local to this invocation, outside layer propagation."""
+    if not ctx.attr.build_time_deps:
+        return runtime_jars
+    return depset(transitive = [runtime_jars] + [
+        dep[JavaInfo].full_compile_jars
+        for dep in ctx.attr.build_time_deps
+    ])
+
+def compiler_environment(ctx, cc_env, is_linux, output):
+    """Share ABI cache partitioning and launcher settings between layers and images.
+
+    Args:
+        ctx: Native Image rule context.
+        cc_env: Environment supplied by the selected C toolchain.
+        is_linux: Whether this targets Linux.
+        output: Primary compiler output.
+
+    Returns:
+        A new action environment dictionary.
+    """
+    env = dict(cc_env)
+    abi = ctx.attr._target_abi[BuildSettingInfo].value
+    if abi:
+        env["RULES_GRAALVM_TARGET_ABI"] = abi
+    if ctx.attr.isolated_build:
+        if not is_linux:
+            fail("isolated_build requires Linux. Use select() for other platforms.")
+        env["RULES_GRAALVM_SCRATCH_PARENT"] = output.dirname
+    if is_linux:
+        env["LC_CTYPE"] = "C.UTF-8"
+    return env
+
+def compiler_inputs(ctx, toolchain):
+    """Keep older custom SDKs working even when compact inputs are requested.
+
+    Args:
+        ctx: Native Image rule context.
+        toolchain: Resolved GraalVM SDK.
+
+    Returns:
+        A depset of files for the compiler action.
+    """
+    compact = getattr(toolchain, "native_image_files", None)
+    if ctx.attr.compact_sdk and compact and not ctx.attr.debug:
+        return compact[DefaultInfo].files
+    return toolchain.gvm_files[DefaultInfo].files
 
 def _prepare_bin_name(
         name,

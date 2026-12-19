@@ -1,0 +1,56 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image_test")
+load("@rules_java//java:defs.bzl", "java_binary", "java_import", "java_library")
+
+java_binary(
+    name = "cli",
+    main_class = "org.jacoco.cli.internal.Main",
+    runtime_deps = ["@jacoco_cli//jar"],
+)
+
+genrule(
+    name = "instrument",
+    srcs = [":classes"],
+    outs = ["offline/libbase.jar"],
+    cmd = "$(location :cli) instrument $(location :classes) --dest $(@D)",
+    tools = [":cli"],
+)
+
+java_import(
+    name = "instrumented",
+    jars = [":instrument"],
+)
+
+java_library(
+    name = "check",
+    srcs = ["Coverage.java"],
+    deps = [
+        ":instrumented",
+        "@jacoco_runtime//jar",
+    ],
+)
+
+native_image_test(
+    name = "native_coverage",
+    size = "small",
+    main_class = "Coverage",
+    deps = [":check"],
+)
+
+# Java 8 bytecode uses runtime JaCoCo probes. Newer class files may resolve
+# CONSTANT_Dynamic probes inside the compiler JVM instead of the executable.
+genrule(
+    name = "classes",
+    srcs = ["//:Base.java"],
+    outs = ["libbase.jar"],
+    cmd = """
+classes=$$(mktemp -d)
+trap 'rm -rf "$$classes"' EXIT
+$(location @graalvm//:bin/javac) --release 8 -g -d "$$classes" $(SRCS)
+$(location @graalvm//:bin/jar) --create --date=2000-01-01T00:00:00Z --file $@ -C "$$classes" .
+""",
+    tools = [
+        "@graalvm//:bin/jar",
+        "@graalvm//:bin/javac",
+        "@graalvm//:files",
+    ],
+)

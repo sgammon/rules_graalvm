@@ -79,3 +79,11 @@ java_binary(
     srcs = ["ExtractLayerLibrary.java"],
     main_class = "build.bazel.rules_graalvm.ExtractLayerLibrary",
 )
+
+exports_files(["report.html"])
+
+java_binary(
+    name = "build_report",
+    srcs = ["BuildReport.java"],
+    main_class = "build.bazel.rules_graalvm.BuildReport",
+)

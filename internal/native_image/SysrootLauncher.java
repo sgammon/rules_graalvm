@@ -1,7 +1,10 @@
 package build.bazel.rules_graalvm;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -41,7 +44,33 @@ public final class SysrootLauncher {
             command.removeIf(arg -> arg.startsWith("-EPATH="));
             command.add("-EPATH=" + path);
         }
-        Process process = builder.inheritIO().start();
-        System.exit(process.waitFor());
+        String parent = builder.environment().remove("RULES_GRAALVM_SCRATCH_PARENT");
+        if (parent == null) {
+            System.exit(builder.inheritIO().start().waitFor());
+            return;
+        }
+        // An action-private sibling of the output works on workers with a read-only HOME.
+        Path scratch = Files.createTempDirectory(Path.of(parent).toAbsolutePath(), ".graalvm-");
+        int status;
+        try {
+            builder.environment().put("HOME", scratch.toString());
+            builder.environment().put("TMPDIR", scratch.toString());
+            builder.environment().put("XDG_CACHE_HOME", scratch.toString());
+            command.add("-J-Djava.io.tmpdir=" + scratch);
+            command.add("-J-Duser.home=" + scratch);
+            command.add("-J-Dpolyglot.engine.userResourceCache=" + scratch.resolve("polyglot"));
+            status = builder.inheritIO().start().waitFor();
+        } finally {
+            removeScratch(scratch);
+        }
+        System.exit(status);
+    }
+
+    private static void removeScratch(Path scratch) throws IOException {
+        try (var paths = Files.walk(scratch)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toArray(Path[]::new)) {
+                Files.deleteIfExists(path);
+            }
+        }
     }
 }

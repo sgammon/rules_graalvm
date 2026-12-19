@@ -408,6 +408,7 @@ def _graal_bindist_repository_impl(ctx):
 
     _platform_key = getattr(ctx.attr, "platform_key", None) or None
 
+    downloads_pinned = True
     _is_custom_url = bool(ctx.attr.url or ctx.attr.urls or ctx.attr.url_per_platform)
 
     # `maven_resource_bundle` is only meaningful for custom-URL toolchains; a map-resolved
@@ -473,6 +474,8 @@ def _graal_bindist_repository_impl(ctx):
                 sha256 = sha256[len("sha256:"):]
 
             if not sha256:
+                downloads_pinned = False
+
                 # buildifier: disable=print
                 print("rules_graalvm: custom GraalVM URL '%s' has no sha256; downloads will not be hermetic." % urls[0])
 
@@ -499,6 +502,8 @@ def _graal_bindist_repository_impl(ctx):
                 if bundle_sha256 and bundle_sha256.startswith("sha256:"):
                     bundle_sha256 = bundle_sha256[len("sha256:"):]
                 if not bundle_sha256:
+                    downloads_pinned = False
+
                     # buildifier: disable=print
                     print("rules_graalvm: maven_resource_bundle '%s' has no sha256; download will not be hermetic." % ctx.attr.maven_resource_bundle)
                 ctx.report_progress("Downloading GraalVM Maven resource bundle")
@@ -861,6 +866,8 @@ graalvm_sdk(
     name = "gvm",
     native_image_bin = ":native-image",
     gvm_files = ":files",
+    native_image_files = ":native_image_files",
+    java_bin = ":bin-java",
     home = ":files",
     jdk_runtime = ":jdk",
     class_roots = ":class_roots",
@@ -955,6 +962,15 @@ filegroup(
     srcs = glob(["**/*"]),
 )
 
+# Preserve the full home for Java, debug source lookup and SDK consumers.
+filegroup(
+    name = "native_image_files",
+    srcs = glob(["**/*"], exclude = [
+        "BUILD.bazel", "WORKSPACE", "WORKSPACE.bazel", "MODULE.bazel",
+        "lib/src.zip", "src.zip", "man/**", "docs/**",
+    ]),
+)
+
 # Tool Targets
 {rendered_bin_targets}
 
@@ -984,7 +1000,7 @@ workspace(name = \"{name}\")
     if hasattr(ctx, "repo_metadata"):
         # Installing components and running setup actions invokes the GraalVM Updater, which may
         # download artifacts that aren't pinned by a checksum.
-        return ctx.repo_metadata(reproducible = not ctx.attr.local_home and not ctx.attr.components and not ctx.attr.setup_actions)
+        return ctx.repo_metadata(reproducible = downloads_pinned and not ctx.attr.local_home and not ctx.attr.components and not ctx.attr.setup_actions)
     return None
 
 _graalvm_bindist_repository = repository_rule(

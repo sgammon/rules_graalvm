@@ -20,6 +20,7 @@ package(default_visibility = ["//visibility:public"])
 exports_files([
     "layer_rules.bzl",
     "rules.bzl",
+    "testing.bzl",
 ])
 
 string_flag(
@@ -62,4 +63,10 @@ native_image_settings(
     compiler_backend = DEFAULT_COMPILER,
     libc = DEFAULT_LIBC,
     opt = DEFAULT_BUILD_OPT,
+)
+
+# For untracked system libraries, use a target ABI or immutable worker image ID.
+string_flag(
+    name = "target_abi",
+    build_setting_default = "",
 )

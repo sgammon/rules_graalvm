@@ -1,0 +1,92 @@
+"Production usage and cache tests."
+
+module(
+    name = "rules_graalvm_production_sample",
+    version = "0.0.1",
+)
+
+bazel_dep(
+    name = "platforms",
+    version = "1.0.0",
+)
+bazel_dep(
+    name = "rules_cc",
+    version = "0.2.17",
+)
+bazel_dep(
+    name = "rules_shell",
+    version = "0.6.1",
+)
+bazel_dep(
+    name = "rules_java",
+    version = "9.6.1",
+)
+bazel_dep(
+    name = "rules_graalvm",
+    version = "0.0.0",
+)
+local_path_override(
+    module_name = "rules_graalvm",
+    path = "../../..",
+)
+
+gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
+gvm.graalvm(
+    name = "graalvm",
+    distribution = "ce",
+    java_version = "25",
+    version = "25.5.5.0.3",
+)
+use_repo(
+    gvm,
+    "graalvm",
+)
+
+register_toolchains("@graalvm//:jvm")
+
+register_toolchains("@graalvm//:sdk")
+
+register_toolchains("@graalvm//:bootstrap_runtime_toolchain")
+
+http_jar = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_jar")
+
+http_jar(
+    name = "junit",
+    sha256 = "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3",
+    urls = ["https://repo.maven.apache.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar"],
+)
+
+http_jar(
+    name = "hamcrest",
+    sha256 = "66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9",
+    urls = ["https://repo.maven.apache.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar"],
+)
+
+bazel_dep(name = "rules_kotlin", version = "2.4.21")
+bazel_dep(name = "rules_jvm_external", version = "6.9")
+
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    name = "framework_deps",
+    artifacts = [
+        "org.springframework.boot:spring-boot:3.5.12",
+        "io.micronaut:micronaut-context:4.10.13",
+    ],
+    lock_file = "//:framework_deps.json",
+    repositories = ["https://repo.maven.apache.org/maven2"],
+)
+use_repo(maven, "framework_deps")
+
+http_jar(
+    name = "jacoco_cli",
+    sha256 = "811c7f8c6b358c5d68a8973cfa867f6892be7a671b697a4b13c4b447e6daf75c",
+    urls = ["https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/0.8.14/org.jacoco.cli-0.8.14-nodeps.jar"],
+)
+
+http_jar(
+    name = "jacoco_runtime",
+    sha256 = "3fb76eea65f81bd9415202bab34b6571728841dff1ab8e6bbe81adc2e299face",
+    urls = ["https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar"],
+)
+
+bazel_dep(name = "zlib", version = "1.3.1.bcr.5")
