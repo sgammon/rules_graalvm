@@ -4,6 +4,7 @@ load(
     "@build_bazel_apple_support//lib:apple_support.bzl",
     "apple_support",
 )
+load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 load(
     "//internal:argutil.bzl",
@@ -115,8 +116,11 @@ def _graal_binary_implementation(ctx, output_directory = False):
     for parent in parent_infos:
         transitive_inputs.append(parent.transitive_layer_files)
 
-    # resolve via toolchains
-    gvm_toolchain = ctx.toolchains[_GVM_TOOLCHAIN_TYPE].graalvm
+    # resolve via toolchains, unless the target names its SDK
+    if ctx.attr.graalvm_sdk:
+        gvm_toolchain = ctx.attr.graalvm_sdk[platform_common.ToolchainInfo].graalvm
+    else:
+        gvm_toolchain = ctx.toolchains[_GVM_TOOLCHAIN_TYPE].graalvm
     compiler = compiler_tools(ctx, gvm_toolchain)
     transitive_inputs.append(compiler.files)
 
@@ -180,6 +184,10 @@ def _graal_binary_implementation(ctx, output_directory = False):
 
     direct_inputs.extend(ctx.files.cosmo_tools + ctx.files.llvm_tools)
     args = ctx.actions.args().use_param_file("@%s", use_always = False)
+
+    # The caller's `extra_args` stay on the command line: Native Image expands an `@file` only there, and Bazel
+    # may spill `args` (a long classpath) to a param file.
+    extra_args = ctx.actions.args()
     args.add_joined("--module-path", modulepath, join_with = ";" if is_windows else ":")
     binary = _prepare_native_image_rule_context(
         ctx,
@@ -191,6 +199,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
         bin_postfix = bin_postfix,
         propagated = propagated,
         output_directory = output_directory,
+        extra_args = extra_args,
     )
 
     # When building a shared library, declare per-image and canonical isolate
@@ -339,7 +348,30 @@ def _graal_binary_implementation(ctx, output_directory = False):
     if ctx.files.data:
         direct_inputs.extend(ctx.files.data)
 
+    # The headers of `cc_deps` are inputs, and their include directories reach the C compiler of Native Image's
+    # C queries. The launcher makes them absolute at execution: Native Image compiles in its own directory.
+    includes = {}
+    for dep in ctx.attr.cc_deps:
+        compilation = dep[CcInfo].compilation_context
+        headers = compilation.headers.to_list()
+        direct_inputs.extend(headers)
+        for directory in compilation.includes.to_list() + compilation.quote_includes.to_list() + compilation.system_includes.to_list() + [header.dirname for header in headers]:
+            includes[directory] = True
+
+    extra_files = []
+    if ctx.attr.extra_outputs:
+        if output_directory:
+            fail("extra_outputs requires a file output; an output directory already holds them")
+        extra_files = [ctx.actions.declare_file(name, sibling = binary) for name in ctx.attr.extra_outputs]
+
+    if ctx.attr.workspace_tmp and intermediate_dir != None:
+        fail("workspace_tmp and emit_intermediate_dir both set Native Image's temporary directory")
+
     env = compiler_environment(ctx, native_toolchain.env, is_linux, binary)
+    if includes:
+        env["RULES_GRAALVM_INCLUDES"] = ":".join(includes.keys())
+    if ctx.attr.workspace_tmp:
+        env["RULES_GRAALVM_TMPDIR"] = "%s/.%s.tmp" % (binary.dirname, ctx.label.name)
 
     # assemble final inputs
     inputs = depset(
@@ -373,6 +405,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
         outputs.append(obfuscation_mapping)
     if debug_info != None:
         outputs.append(debug_info)
+    outputs.extend(extra_files)
     run_params = {
         "outputs": outputs,
         "executable": compiler.executable,
@@ -387,25 +420,28 @@ def _graal_binary_implementation(ctx, output_directory = False):
     }
 
     graal_actions = _wrap_actions_for_graal(ctx.actions)
-    if (ctx.attr.isolated_build or native_toolchain.sysroot or cosmo or ctx.attr.llvm_backend) and not is_windows:
+
+    # The launcher makes exec-root-relative paths absolute where the action starts: the C toolchain's sysroot,
+    # the `cc_deps` include directories, the workspace scratch directory, and the relative PATH entries through
+    # which Native Image runs `objcopy` to split debug information.
+    hermetic = native_toolchain.sysroot or cosmo or ctx.attr.llvm_backend
+    if (includes or ctx.attr.workspace_tmp) and is_windows:
+        fail("cc_deps headers and workspace_tmp require a POSIX execution platform")
+    arguments = [args, extra_args]
+    if (ctx.attr.isolated_build or hermetic or includes or ctx.attr.workspace_tmp or debug_info != None) and not is_windows:
         # A hermetic C toolchain carries its libc and headers in a sysroot, which its own compile and link
         # actions pass as a flag. native-image calls the compiler itself, with none of those flags, from its
         # own temporary directory: the launcher passes the sysroot, made absolute where the action starts.
-        sysroot_params = dict(run_params)
-        sysroot_params.pop("executable")
         launcher = compiler_launcher(ctx, compiler, "" if cosmo else (native_toolchain.sysroot or ""))
         if cosmo:
             env["RULES_GRAALVM_COSMO_BIN"] = _tool_dir(ctx.files.cosmo_tools, "x86_64-unknown-cosmo-cc")
         if ctx.attr.llvm_backend:
             env["RULES_GRAALVM_LLVM_BIN"] = _tool_dir(ctx.files.llvm_tools, "opt")
-        graal_actions.run(
-            executable = launcher.executable,
-            arguments = [launcher.args, args],
-            tools = launcher.tools,
-            **sysroot_params
-        )
+        run_params["executable"] = launcher.executable
+        run_params["tools"] = launcher.tools
+        arguments = [launcher.args] + arguments
 
-    elif is_macos and ctx.attr.use_apple_support:
+    if is_macos and ctx.attr.use_apple_support and not hermetic:
         xcode_args = ctx.actions.args()
 
         # Bazel passes DEVELOPER_DIR and SDKROOT to every locally executed action that sets the
@@ -425,14 +461,14 @@ def _graal_binary_implementation(ctx, output_directory = False):
             apple_fragment = ctx.fragments.apple,
             xcode_config = xcode_config,
             xcode_path_resolve_level = apple_support.xcode_path_resolve_level.args,
-            arguments = [args, xcode_args],
+            arguments = arguments + [xcode_args],
             **run_params
         )
 
     else:
         # run our proxied env shim on all other platforms.
         graal_actions.run(
-            arguments = [args],
+            arguments = arguments,
             **run_params
         )
 
@@ -478,7 +514,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
         runfiles = ctx.runfiles(
             collect_data = True,
             collect_default = True,
-            files = [debug_info] if debug_info != None else [],
+            files = extra_files + ([debug_info] if debug_info != None else []),
         ).merge(runtime_files),
     )]
     output_groups = {"image": depset([binary])}
@@ -491,6 +527,8 @@ def _graal_binary_implementation(ctx, output_directory = False):
         output_groups["language_resources"] = depset([language_resources_dir])
     if debug_info != None:
         output_groups["debug_info"] = depset([debug_info])
+    if extra_files:
+        output_groups["extra_files"] = depset(extra_files)
     if obfuscation_mapping != None:
         # Output-group only (deliberately NOT in `default_files`): the map can be tens of MiB.
         output_groups["obfuscation_mapping"] = depset([obfuscation_mapping])

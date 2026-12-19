@@ -72,6 +72,25 @@ _NATIVE_IMAGE_ATTRS = {
         mandatory = False,
     ),
     "emit_cc_info": attr.bool(default = False, doc = "Declare Native Image C headers and expose the shared library to C/C++ consumers."),
+    "graalvm_sdk": attr.label(
+        doc = "Optional `graalvm_sdk` (an SDK repository's `:gvm` target) that replaces the resolved Native Image " +
+              "toolchain for this image: the compiler and every declared SDK input come from it together. Use it " +
+              "to build one image with another edition of the same release.",
+        providers = [platform_common.ToolchainInfo],
+        cfg = "exec",
+    ),
+    "extra_outputs": attr.string_list(
+        doc = "File names Native Image writes beside the binary that the image loads at run time (for example " +
+              "the JDK libraries an image using AWT needs, with their `libjava`/`libjvm` shims). They are declared " +
+              "as action outputs, provided in the binary's runfiles and in the `extra_files` output group. The " +
+              "list must name exactly what Native Image writes: a missing file fails the action.",
+    ),
+    "workspace_tmp": attr.bool(
+        default = False,
+        doc = "Place Native Image's scratch files in a directory beside the action outputs, and remove it after " +
+              "the build, instead of the executor's `/tmp`. For remote executors with a small `/tmp`; the " +
+              "intermediate files are not outputs. Requires a POSIX execution platform.",
+    ),
     "static_library": attr.bool(),
     "libc": attr.string(values = ["", "cosmo", "glibc", "musl"]),
     "cosmo_tools": attr.label_list(allow_files = True, cfg = "exec"),
@@ -179,7 +198,10 @@ _NATIVE_IMAGE_ATTRS = {
               "PIC over non-PIC), stages it as a direct action input, and emits a matching " +
               "`-H:NativeLinkerOption=<archive-path>` so native-image's linker invocation pulls " +
               "it in. Use this to satisfy `@CFunction` / JNI references defined in companion " +
-              "Rust / C / C++ libraries (typical `rust_static_library` outputs surface CcInfo).",
+              "Rust / C / C++ libraries (typical `rust_static_library` outputs surface CcInfo). " +
+              "Their headers are action inputs and their include directories reach the C compiler " +
+              "of Native Image's C queries (`@CContext` directives), and their libraries' link flags " +
+              "reach its linker.",
         providers = [[CcInfo]],
         mandatory = False,
     ),
@@ -360,6 +382,9 @@ _LAYER_EXCLUDED_ATTRS = [
     "extra_headers",
     "debug_info_file",
     "configuration_file_directories",
+    "graalvm_sdk",
+    "extra_outputs",
+    "workspace_tmp",
 ]
 
 _NATIVE_IMAGE_LAYER_ATTRS = {
@@ -488,7 +513,8 @@ def _prepare_native_image_rule_context(
         gvm_toolchain = None,
         bin_postfix = None,
         propagated = None,
-        output_directory = False):
+        output_directory = False,
+        extra_args = None):
     """Prepare a `native-image` build context."""
 
     out_bin_name = ctx.attr.executable_name.replace("%target%", ctx.attr.name)
@@ -533,6 +559,7 @@ def _prepare_native_image_rule_context(
         gvm_toolchain,
         bin_postfix,
         propagated = propagated,
+        extra_args = extra_args,
     )
     return output
 

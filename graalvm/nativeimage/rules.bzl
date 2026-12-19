@@ -146,6 +146,9 @@ def native_image(
         build_output_json = False,
         build_report = False,
         stamp = 0,
+        graalvm_sdk = None,
+        extra_outputs = [],
+        workspace_tmp = False,
         **kwargs):
     """Generates and compiles a GraalVM native image from a Java library target.
 
@@ -229,6 +232,11 @@ def native_image(
         build_report: Render an offline HTML build_report from compiler JSON statistics.
         stamp: Expose stable workspace status in the build_status output group. Use 1 to enable,
             0 to disable (default), or -1 to follow --stamp. Does not modify the executable.
+        graalvm_sdk: Optional SDK (an SDK repository's `:gvm` target) replacing the resolved toolchain for
+            this image, with all of its declared inputs.
+        extra_outputs: File names Native Image writes beside the binary that the image loads at run time,
+            declared as outputs and provided in its runfiles and `extra_files` output group.
+        workspace_tmp: Keep Native Image's scratch files beside the outputs instead of the executor's `/tmp`.
         **kwargs: Extra keyword arguments are passed to the underlying `native_image` rule.
     """
 
@@ -343,6 +351,9 @@ def native_image(
             "@rules_graalvm//internal/conditions/tools:stamp": 1,
             "//conditions:default": 0,
         }) if stamp == -1 else stamp,
+        graalvm_sdk = graalvm_sdk,
+        extra_outputs = extra_outputs,
+        workspace_tmp = workspace_tmp,
         **kwargs
     )
 
