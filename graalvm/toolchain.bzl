@@ -2,10 +2,13 @@
 
 load(
     "//internal:toolchain.bzl",
+    _graalvm_engine = "graalvm_engine",
     _register_graalvm_toolchains = "register_graalvm_toolchains",
 )
 
 ## Exports.
+
+graalvm_engine = _graalvm_engine
 
 def register_graalvm_toolchains(
         name = "@graalvm",

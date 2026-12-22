@@ -136,6 +136,17 @@ def native_image(
         proxy_configurations = [],
         resource_configurations = [],
         march = "",
+        inherit_javac_module_flags = False,
+        compact_sdk = False,
+        isolated_build = False,
+        build_time_deps = [],
+        builder_jvm_flags = [],
+        runtime_data = [],
+        runtime_jvm_flags = [],
+        main_module = "",
+        build_output_json = False,
+        build_report = False,
+        stamp = 0,
         **kwargs):
     """Generates and compiles a GraalVM native image from a Java library target.
 
@@ -208,6 +219,18 @@ def native_image(
         proxy_configurations: Additional proxy configuration files or filegroups.
         resource_configurations: Additional resource configuration files or filegroups.
         march: Native Image CPU target. Cosmo defaults to compatibility.
+        inherit_javac_module_flags: Forward --add-exports, --add-reads and --add-modules from direct Java dependencies.
+        compact_sdk: Exclude SDK sources, manuals and repository metadata when supported. Debug builds retain sources.
+        isolated_build: Give the Linux builder a temporary home, JVM temp directory and polyglot cache.
+        build_time_deps: Direct Java implementation jars for hosted features, including neverlink dependencies.
+        builder_jvm_flags: Flags for the JVM running the compiler, such as -Xmx4g.
+        runtime_data: Runtime-only files and runfiles. Changes leave the compiler action cached.
+        runtime_jvm_flags: Native runtime defaults for -Xmx, -Xms and -Xss.
+        main_module: JPMS entry module on modulepath. Supply main_class unless the module defines one.
+        build_output_json: Declare Native Image statistics in the build_output_json output group.
+        build_report: Render an offline HTML build_report from compiler JSON statistics.
+        stamp: Expose stable workspace status in the build_status output group. Use 1 to enable,
+            0 to disable (default), or -1 to follow --stamp. Does not modify the executable.
         **kwargs: Extra keyword arguments are passed to the underlying `native_image` rule.
     """
 
@@ -309,6 +332,20 @@ def native_image(
         emit_obfuscation_mapping = emit_obfuscation_mapping,
         debug_info_file = debug_info_file,
         use_apple_support = use_apple_support,
+        inherit_javac_module_flags = inherit_javac_module_flags,
+        compact_sdk = compact_sdk,
+        isolated_build = isolated_build,
+        build_time_deps = build_time_deps,
+        builder_jvm_flags = builder_jvm_flags,
+        runtime_data = runtime_data,
+        runtime_jvm_flags = runtime_jvm_flags,
+        main_module = main_module,
+        build_output_json = build_output_json,
+        build_report = build_report,
+        stamp = select({
+            "@rules_graalvm//internal/conditions/tools:stamp": 1,
+            "//conditions:default": 0,
+        }) if stamp == -1 else stamp,
         **kwargs
     )
 

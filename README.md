@@ -8,7 +8,7 @@ Build native executables and C libraries from JVM applications, or use GraalVM a
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/8287/badge)](https://www.bestpractices.dev/projects/8287)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/sgammon/rules_graalvm/badge)](https://securityscorecards.dev/viewer/?uri=github.com/sgammon/rules_graalvm)
 
-[Native Image](./docs/native-image.md) · [Shared libraries](./docs/shared-libraries.md) · [Java toolchains](./docs/toolchain.md) · [Examples](./docs/examples.md) · [Contributing](./.github/CONTRIBUTING.md)
+[Quick start](#installation) · [Build performance](#build-performance) · [Native Image](./docs/native-image.md) · [Shared libraries](./docs/shared-libraries.md) · [Java toolchains](./docs/toolchain.md) · [Examples](#examples) · [Contributing](./.github/CONTRIBUTING.md)
 
 ## Installation
 
@@ -73,7 +73,54 @@ Existing targets keep their host SDK, output names and single-file defaults.
 You can adopt the new features independently. See the [upgrade guide](./docs/upgrading.md)
 for examples and compatibility checks.
 
-### Platform-aware toolchain registration (bzlmod)
+<a id="keep-rebuilds-small"></a>
+
+## Build performance
+
+**A runtime config edit took 0.52 seconds and skipped native compilation.**
+Use `runtime_data` for files the running program reads from runfiles. Keep files
+that affect compilation in `data` or `additional_inputs`. Both `runtime_data`
+and `compact_sdk` are available in this checkout and pending release.
+
+| Workload | Baseline | With optimization | Savings |
+| --- | ---: | ---: | ---: |
+| Edit a config file | 26.10 s with `data` | **0.52 s** with `runtime_data` | **98%** less time |
+| Build with a fresh Bazel output directory | 125.3 s with an empty disk cache | **14.6 s** with a warm disk cache | **88%** less time |
+| SDK inputs per Native Image action | 787 MB · 743 files | **727 MB** · 711 files with `compact_sdk = True` | **60 MB** · 32 files |
+
+These measurements come from one run of the [Java example](./example/integration_tests/production/BUILD.bazel)
+on a shared Linux x86-64 host with Banda and GraalVM CE 25. The repository cache
+already held the SDK. Bazel restored both executables and the base layer from
+the warm disk cache. Compact mode omits source archives, manuals and repository
+metadata from compiler inputs. Debug builds keep the full SDK. The SDK download
+size stays the same.
+
+[Set up a shared cache and check ABI compatibility](./docs/production.md#share-the-right-results) ·
+[Compare layered and standalone Spring builds](./example/integration_tests/production#benchmark-a-spring-layer)
+
+<details>
+<summary>Reproduce the timings and check what rebuilds</summary>
+
+From a checkout with Bazelisk, Python 3, a C toolchain and zlib development headers, run
+
+```sh
+cd example/integration_tests/production
+BENCHMARK=1 python3 cache_test.py --jobs=1
+```
+
+The [test](./example/integration_tests/production/cache_test.py) times each Bazel
+invocation, then runs both binaries and checks the execution log. It uses
+separate output directories for the first build and the cache replay. It also
+checks that changing Java code rebuilds both executables while reusing the
+base layer, and that a heap flag change rebuilds only the affected image.
+
+For the SDK comparison, run `../../../tools/banda cquery @graalvm//:files --output=files`
+and repeat with `@graalvm//:native_image_files`. The table counts the files in
+each group and sums their sizes in decimal MB.
+
+</details>
+
+## Platform-aware toolchain registration (bzlmod)
 
 Existing builds register the host SDK by default. For remote execution on other
 platforms, replace the host registration above with the following in your module.
@@ -98,29 +145,20 @@ Bazel fetches toolchains on demand. Choose platforms that have a published SDK
 for your version and distribution. Native Image needs a matching execution
 platform for each target.
 
-To narrow the set, use the `platforms` attribute:
+| `platforms` | SDKs registered |
+| --- | --- |
+| Omitted or `["host"]` | Host only |
+| `["linux-x64", "linux-aarch64"]` | Only the listed execution platforms |
+| `["all"]` | All supported platforms for the selected release |
 
-```starlark
-gvm.graalvm(
-    name = "graalvm",
-    version = "23.0.0",
-    distribution = "ce",
-    java_version = "23",
-    platforms = ["host"],                    # host only
-    # platforms = ["linux-x64", "linux-aarch64"],  # explicit subset (e.g. linux RBE)
-)
-```
-
-`["host"]` generates only the host-platform toolchain; an explicit list selects a
-subset. The `"host"` / `"all"` sentinels may not be combined with explicit platform
-keys. Individual toolchains are addressable as `@graalvm_toolchains//:gvm_<platform>`,
-`:jdk_<platform>`, and `:bootstrap_<platform>`; the host toolchains are also aliased as
-`@graalvm_toolchains//:native_image` and `:java_runtime`.
+Use `"host"` and `"all"` on their own. Individual toolchains are available as
+`@graalvm_toolchains//:gvm_<platform>`, `:jdk_<platform>` and `:bootstrap_<platform>`.
+The host aliases are `@graalvm_toolchains//:native_image` and `:java_runtime`.
 
 See [`example/integration_tests/bzlmod_all_platforms`](./example/integration_tests/bzlmod_all_platforms)
 for an end-to-end RBE example.
 
-#### Consuming SDK files from the resolved toolchain
+### Consuming SDK files from the resolved toolchain
 
 Toolchain *resolution* is per-platform, but a rule that reaches into the SDK by raw
 `@graalvm//:lib/...` label always gets the **host** download — which breaks a cross/RBE build
@@ -152,8 +190,14 @@ identical (no libc split).
 
 ## Examples
 
-See the list of [examples](./docs/examples.md), which are used as continuous integration tests. Examples are available
-for Bazel 7-9.
+| Goal | Start here |
+| --- | --- |
+| Build a native Java executable | [Quick start](#build-your-first-native-executable) · [Bazel 7–9 examples](./docs/examples.md) |
+| Build Kotlin, Spring Boot or Micronaut applications | [Framework targets and tracing agent](./example/integration_tests/production/frameworks/BUILD.bazel) |
+| Run native tests and measure coverage | [JUnit 4](./example/integration_tests/production/BUILD.bazel) · [JaCoCo](./example/integration_tests/production/coverage) |
+| Link a native library into C or C++ | [Shared library example](./example/integration_tests/shared-lib) |
+| Ship a standalone executable | [Static musl container](./example/integration_tests/production#package-a-static-executable) · [Cosmopolitan on Elide](./docs/elide.md#run-the-cosmopolitan-example) |
+| Embed JavaScript and Python | [Elide SDK with aligned language artifacts](./example/integration_tests/elide) |
 
 ## Usage: Java Toolchains
 
@@ -175,6 +219,37 @@ files. See the [Native Image guide](./docs/native-image.md) and
 For packaging in this checkout, `output_directory = True` produces a directory
 containing the image and adjacent files. Give packaging its own target if other
 rules need the executable.
+
+### Native Image layer bundles
+
+Use `native_image_layer` to build a layer. Its `layer_bundle` output group
+selects the single `.nil` archive for distribution. Import a published archive
+with its original runtime jars to build another layer or an executable.
+
+```starlark
+load("@rules_graalvm//graalvm:defs.bzl", "native_image", "native_image_layer_import")
+
+native_image_layer_import(
+    name = "base",
+    src = "libbase.nil",
+    classpath = ["base.jar"],
+)
+
+native_image(
+    name = "app",
+    deps = [":app_java"],
+    layers = [":base"],
+    main_class = "example.Main",
+)
+```
+
+Match the producer's GraalVM, OS, architecture and jar contents. Supply module
+jars through `modulepath`. Set `parent` to inherit an earlier import's classpath
+and runtime libraries. For a self-contained intermediate bundle, supply all
+producer jars and list its embedded ancestor libraries in `embedded_libraries`
+(for example, `["libbase.so"]` on Linux). Use `runtime_libraries` for additional
+native dependencies distributed separately. If the archive was renamed, set
+`library_name` to the embedded layer library's basename.
 
 <a id="usage-native-image-legacy-bazel"></a>
 
@@ -219,31 +294,16 @@ For information about strictness tuning on each operating system, see the [herme
 
 ### GraalVM toolchain type
 
-The GraalVM-specific toolchain type is available at:
+| Purpose | Label |
+| --- | --- |
+| Toolchain type for rule authors | `@rules_graalvm//graalvm/toolchain` |
+| Java toolchain registration | `@graalvm//:jvm` |
+| Native Image toolchain registration | `@graalvm//:sdk` |
 
-```
-@rules_graalvm//graalvm/toolchain:toolchain_type
-```
+The [installation example](#installation) registers both toolchains. If you
+choose another repository name, replace `@graalvm` in the registration labels.
 
-If you install GraalVM at a repository named `@graalvm`, the toolchain targets are:
-
-**Java toolchain:**
-
-```
-@graalvm//:jvm
-```
-
-**GraalVM toolchain:**
-
-```
-@graalvm//:sdk
-```
-
-The default `WORKSPACE` and Bzlmod installation instructions register both types of toolchains.
-**The GraalVM toolchain is required** to perform builds with `native-image` (or you must provide a `native_image_tool`
-target).
-
-# Adoption
+## Adoption
 
 `rules_graalvm` is used in the following organizations and in [Bazel itself](https://github.com/bazelbuild/bazel/pull/19361), as part of the [Turbine](https://github.com/google/turbine) toolchain.
 
@@ -271,40 +331,9 @@ If you are using `rules_graalvm`, let us know with a PR!
 
 [![Cumulative star dates for current GitHub stargazers](./docs/images/star-history.svg)](https://github.com/sgammon/rules_graalvm/stargazers)
 
-# Acknowledgements
+## Acknowledgements
 
 Built on top of @andyscott's fantastic work with [rules_graal](https://github.com/andyscott/rules_graal). Several contributors helped greatly, especially with regard to Bazel's toolchains and C++ features: @fmeum and others.
 
 [1]: https://bazel.build/extending/toolchains
 [2]: ./docs/hermeticity.md
-
-### Native Image layer bundles
-
-Use `native_image_layer` to build a layer. Its `layer_bundle` output group
-selects the single `.nil` archive for distribution. Import a published archive
-with its original runtime jars to build another layer or an executable.
-
-```starlark
-load("@rules_graalvm//graalvm:defs.bzl", "native_image", "native_image_layer_import")
-
-native_image_layer_import(
-    name = "base",
-    src = "libbase.nil",
-    classpath = ["base.jar"],
-)
-
-native_image(
-    name = "app",
-    deps = [":app_java"],
-    layers = [":base"],
-    main_class = "example.Main",
-)
-```
-
-Match the producer's GraalVM, OS, architecture and jar contents. Supply module
-jars through `modulepath`. Set `parent` to inherit an earlier import's classpath
-and runtime libraries. For a self-contained intermediate bundle, supply all
-producer jars and list its embedded ancestor libraries in `embedded_libraries`
-(for example, `["libbase.so"]` on Linux). Use `runtime_libraries` for additional
-native dependencies distributed separately. If the archive was renamed, set
-`library_name` to the embedded layer library's basename.

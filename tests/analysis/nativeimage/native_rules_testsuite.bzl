@@ -534,6 +534,53 @@ def _test_configuration_lists(name):
 def _configuration_lists_impl(env, target):
     env.expect.that_target(target).action_named("NativeImage").contains_at_least_args(["--gc=serial", "-march=compatibility", "-H:ReflectionConfigurationFiles=tests/analysis/nativeimage/configuration/a/reflect-config.json,tests/analysis/nativeimage/configuration/b/reachability-metadata.json"])
 
+def _test_runtime_inputs(name):
+    java_library(name = name + "_java", srcs = ["Main.java"], javacopts = ["--add-modules=java.logging"])
+    java_library(name = name + "_feature", srcs = ["Main.java"], neverlink = True)
+    native_image_settings(name = name + "_defaults", runtime_jvm_flags = ["-Xms16m"], builder_jvm_flags = ["-Dexample=1"])
+    native_image(
+        name = name + "_native",
+        deps = [":" + name + "_java"],
+        native_image_settings = [":" + name + "_defaults"],
+        build_time_deps = [":" + name + "_feature"],
+        runtime_data = ["configuration/a/reflect-config.json"],
+        data = ["configuration/a/resource-config.json"],
+        inherit_javac_module_flags = True,
+        main_class = "Main",
+        build_report = True,
+        stamp = 1,
+        runtime_jvm_flags = ["-Xmx128m"],
+        extra_args = ["-Dmode=$(COMPILATION_MODE)"],
+        tags = _HELPER_TAGS,
+    )
+    analysis_test(name = name, impl = _runtime_inputs_impl, target = name + "_native", attr_values = _ANALYSIS_TEST_ATTRS)
+
+def _runtime_inputs_impl(env, target):
+    action = [a for a in target[TestingAspectInfo].actions if a.mnemonic == "NativeImage"][0]
+    inputs = [f.basename for f in action.inputs.to_list()]
+    env.expect.that_collection(inputs).contains_at_least(["resource-config.json", "libtest_runtime_inputs_feature.jar"])
+    env.expect.that_collection(inputs).not_contains("reflect-config.json")
+    env.expect.that_collection([f.basename for f in target[DefaultInfo].default_runfiles.files.to_list()]).contains("reflect-config.json")
+    env.expect.that_collection(action.argv).contains_at_least(["-J-Dexample=1", "-R:MinHeapSize=16m", "-R:MaxHeapSize=128m", "--add-modules=java.logging"])
+    env.expect.that_bool(any([arg.startswith("-Dmode=") and "$(" not in arg for arg in action.argv])).equals(True)
+    env.expect.that_int(len(target[DefaultInfo].files.to_list())).equals(1)
+    for group in ["build_report", "build_output_json", "build_status"]:
+        env.expect.that_int(len(getattr(target[OutputGroupInfo], group).to_list())).equals(1)
+
+def _test_invalid_runtime_option(name):
+    native_image(name = name + "_native", deps = [], main_class = "Main", runtime_jvm_flags = ["-Dunsafe=true"], tags = _HELPER_TAGS)
+    analysis_test(name = name, impl = _invalid_runtime_option_impl, target = name + "_native", expect_failure = True, attr_values = _ANALYSIS_TEST_ATTRS)
+
+def _invalid_runtime_option_impl(env, target):
+    env.expect.that_target(target).failures().contains_predicate(matching.contains("runtime_jvm_flags supports"))
+
+def _test_windows_suffix(name):
+    native_image(name = name + "_native", deps = [], main_class = "Main", executable_name = "explicit.exe", tags = _HELPER_TAGS)
+    analysis_test(name = name, impl = _windows_suffix_impl, target = name + "_native", attr_values = _ANALYSIS_TEST_ATTRS)
+
+def _windows_suffix_impl(env, target):
+    env.expect.that_str(target[DefaultInfo].files.to_list()[0].basename).equals("explicit.exe")
+
 ## Exports.
 def rules_graalvm_nativeimage_testsuite(name):
     test_suite(
@@ -543,6 +590,9 @@ def rules_graalvm_nativeimage_testsuite(name):
             _test_shared_library_compatibility,
             _test_shared_exports,
             _test_configuration_lists,
+            _test_runtime_inputs,
+            _test_invalid_runtime_option,
+            _test_windows_suffix,
             _test_elide_archive,
             _test_elide_cosmo,
             _test_native_image_configuration_file_directories,

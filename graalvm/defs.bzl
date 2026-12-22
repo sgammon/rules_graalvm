@@ -11,6 +11,7 @@ load(
     _native_image_shared_library = "native_image_shared_library",
     _native_image_test = "native_image_test",
 )
+load("//graalvm/nativeimage:testing.bzl", _native_image_trace = "native_image_trace", _native_junit_test = "native_junit_test")
 load(
     "//graalvm/reachability:rules.bzl",
     _reachability_metadata = "reachability_metadata",
@@ -32,3 +33,5 @@ reachability_metadata = _reachability_metadata
 # buildifier: disable=name-conventions
 NativeImageLayerInfo = _NativeImageLayerInfo
 native_image_layer_import = _native_image_layer_import
+native_image_trace = _native_image_trace
+native_junit_test = _native_junit_test

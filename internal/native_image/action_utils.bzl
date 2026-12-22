@@ -1,6 +1,9 @@
 "Shared action-wrapping helpers used by `native_image` and `native_image_layer` rules."
 
 def _env_arg_map_each(key_value):
+    # Private launcher state must never become a layer compatibility requirement.
+    if key_value[0] == "RULES_GRAALVM_SCRATCH_PARENT":
+        return None
     return "-E{}={}".format(key_value[0], key_value[1])
 
 def _wrapped_run_for_graal(_original_actions, arguments = [], env = {}, **kwargs):

@@ -1,6 +1,7 @@
 "Logic to assemble `native-image` options."
 
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 load(
     "//internal:argutil.bzl",
     _experimental_args = "experimental_args",
@@ -183,8 +184,28 @@ def _configure_reflection(ctx, args, direct_inputs, propagated = None):
 
     _configuration_files(ctx, args, direct_inputs, "serialization_configuration", "Serialization")
 
+def _javac_module_flags(ctx):
+    # Forward only options shared by javac and native-image. In particular, never
+    # leak compiler plugins, host paths or annotation processor arguments.
+    flags = {}
+    supported = ["--add-exports", "--add-reads", "--add-modules"]
+    for dep in ctx.attr.deps:
+        info = dep[JavaInfo].compilation_info
+        if not info:
+            continue
+        options = [arg for group in info.javac_options.to_list() for arg in ctx.tokenize(group)]
+        for index, flag in enumerate(options):
+            if flag in supported and index + 1 < len(options):
+                flags[flag + "=" + options[index + 1]] = True
+            elif flag.partition("=")[0] in supported and "=" in flag:
+                flags[flag] = True
+    return flags.keys()
+
 def _configure_native_compiler(ctx, args, c_compiler_path, gvm_toolchain):
     """Configure native compiler and linker flags for a Native Image build."""
+
+    if getattr(ctx.attr, "inherit_javac_module_flags", False):
+        args.add_all(_javac_module_flags(ctx))
 
     # configure debug symbols
     _configure_debug(ctx, args)
@@ -424,6 +445,10 @@ def _configure_output_mode(ctx, args, binary, bin_postfix, gvm_toolchain = None)
         args.add("--static-lib")
     elif ctx.attr.shared_library:
         args.add("--shared")
+    elif getattr(ctx.attr, "main_module", ""):
+        if not ctx.files.modulepath:
+            fail("main_module requires a modulepath. Add the modular jar to modulepath.")
+        args.add("--module", ctx.attr.main_module + ("/" + ctx.attr.main_class if ctx.attr.main_class else ""))
     elif ctx.attr.main_class == None or ctx.attr.main_class == "":
         fail("""
             Native Image build failure: `main_class` attribute is mandatory in `native_image` or `graal_binary` targets,
@@ -440,7 +465,7 @@ def _configure_output_mode(ctx, args, binary, bin_postfix, gvm_toolchain = None)
 
     if getattr(ctx.attr, "static_library", False):
         trimmed_basename = ctx.attr.executable_name.replace("%target%", ctx.attr.name).removesuffix(bin_postfix)
-    class_args = ["-H:Class=%s" % ctx.attr.main_class] if ctx.attr.main_class else []
+    class_args = ["-H:Class=%s" % ctx.attr.main_class] if ctx.attr.main_class and not getattr(ctx.attr, "main_module", "") else []
     _experimental_args(args, class_args + [
         "-H:Name=%s" % trimmed_basename,
         "-H:Path=%s" % binary.dirname,
@@ -480,6 +505,20 @@ def _configure_common_build_options(
 
     if not ctx.attr.check_toolchains:
         _experimental_args(args, ["-H:-CheckToolchain"], gvm_toolchain = gvm_toolchain)
+
+    settings = [target[NativeImageInfo] for target in getattr(ctx.attr, "native_image_settings", [])]
+    builder_flags = [flag for info in settings for flag in getattr(info, "builder_jvm_flags", [])]
+    runtime_flags = []
+    if hasattr(ctx.attr, "runtime_jvm_flags"):
+        runtime_flags = [flag for info in settings for flag in getattr(info, "runtime_jvm_flags", [])] + ctx.attr.runtime_jvm_flags
+    for flag in builder_flags + getattr(ctx.attr, "builder_jvm_flags", []):
+        if not flag.startswith("-") or flag.startswith("-J"):
+            fail("builder_jvm_flags expects JVM options without a -J prefix, got " + flag)
+        args.add("-J" + flag)
+    for flag in runtime_flags:
+        if not flag.startswith(("-Xmx", "-Xms", "-Xss")) or not flag[4:]:
+            fail("runtime_jvm_flags supports -Xmx, -Xms and -Xss. Use builder_jvm_flags for build JVM options.")
+        args.add("-R:" + {"-Xmx": "MaxHeapSize", "-Xms": "MinHeapSize", "-Xss": "StackSize"}[flag[:4]] + "=" + flag[4:])
 
     # assemble classpath
     args.add_joined(

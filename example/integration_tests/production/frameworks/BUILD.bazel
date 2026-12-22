@@ -1,0 +1,67 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image", "native_image_layer", "native_image_trace")
+load("@rules_java//java:defs.bzl", "java_library")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
+
+kt_jvm_library(
+    name = "kotlin_app",
+    srcs = ["Hello.kt"],
+)
+
+native_image(
+    name = "kotlin",
+    main_class = "HelloKt",
+    deps = [":kotlin_app"],
+)
+
+java_library(
+    name = "spring_app",
+    srcs = ["Spring.java"],
+    deps = ["@framework_deps//:org_springframework_boot_spring_boot"],
+)
+
+java_library(
+    name = "micronaut_app",
+    srcs = ["Micronaut.java"],
+    deps = [
+        "@framework_deps//:io_micronaut_micronaut_context",
+        "@framework_deps//:io_micronaut_micronaut_inject",
+    ],
+)
+
+[native_image_trace(
+    name = name + "_metadata",
+    main_class = entry,
+    deps = [":" + name + "_app"],
+) for name, entry in [
+    ("spring", "Spring"),
+    ("micronaut", "Micronaut"),
+]]
+
+[native_image(
+    name = name,
+    build_output_json = True,
+    configuration_file_directories = [":" + name + "_metadata"],
+    main_class = entry,
+    deps = [":" + name + "_app"],
+) for name, entry in [
+    ("spring", "Spring"),
+    ("micronaut", "Micronaut"),
+]]
+
+# Keep the expensive comparison out of the default smoke suite.
+native_image_layer(
+    name = "libspring",
+    directives = ["package=org.springframework.boot"],
+    tags = ["manual"],
+    deps = ["@framework_deps//:org_springframework_boot_spring_boot"],
+)
+
+native_image(
+    name = "spring_layered",
+    build_output_json = True,
+    configuration_file_directories = [":spring_metadata"],
+    layers = [":libspring"],
+    main_class = "Spring",
+    tags = ["manual"],
+    deps = [":spring_app"],
+)

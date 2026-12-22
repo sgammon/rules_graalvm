@@ -27,6 +27,7 @@ bzl_library(
         ":argutil",
         ":settings",
         "@rules_cc//cc/common",
+        "@rules_java//java/common",
     ],
 )
 
@@ -56,6 +57,7 @@ bzl_library(
         ":builder",
         ":settings",
         ":toolchain",
+        "@bazel_skylib//rules:common_settings",
         "@rules_cc//cc/common",
         "@rules_java//java/common",
     ],
@@ -63,7 +65,10 @@ bzl_library(
 
 bzl_library(
     name = "rules",
-    srcs = ["//graalvm/nativeimage:rules.bzl"],
+    srcs = [
+        "//graalvm/nativeimage:rules.bzl",
+        "//graalvm/nativeimage:testing.bzl",
+    ],
     deps = [
         ":common",
         ":internals",

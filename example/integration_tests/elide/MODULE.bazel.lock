@@ -201,7 +201,7 @@
   "moduleExtensions": {
     "@@rules_graalvm+//:extensions.bzl%graalvm": {
       "general": {
-        "bzlTransitiveDigest": "Tkx6BEtj4arVhYNQP6z9QFpoR9GntBYIMhjZypfnN5w=",
+        "bzlTransitiveDigest": "KHWPch1XcaudKnV6T3sERGPWQAaoVnRzQOaohpqtwpQ=",
         "usagesDigest": "7W3t8y+Bl5rfU7v8EKECsc1QYvDFt7EL5q7wlBW4Jhc=",
         "recordedInputs": [
           "REPO_MAPPING:bazel_features+,bazel_features_globals bazel_features++version_extension+bazel_features_globals",

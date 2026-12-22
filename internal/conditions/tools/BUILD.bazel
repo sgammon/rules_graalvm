@@ -8,3 +8,8 @@ config_setting(
         "collect_code_coverage": "true",
     },
 )
+
+config_setting(
+    name = "stamp",
+    values = {"stamp": "true"},
+)

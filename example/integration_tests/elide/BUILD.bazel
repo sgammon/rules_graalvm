@@ -24,3 +24,22 @@ java_binary(
     ],
     deps = ["@graalvm_maven//:polyglot"],
 )
+
+native_image(
+    name = "cosmo",
+    # Elide SVM probes mcontext_t and ucontext_t in the Cosmopolitan headers.
+    c_compiler_option = [
+        "-include",
+        "libc/calls/ucontext.h",
+    ],
+    cosmo_tools = ["@cosmocc//:tools"],
+    gc = "serial",
+    libc = "cosmo",
+    main_class = "Hello",
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [":app"],
+)

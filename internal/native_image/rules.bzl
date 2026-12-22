@@ -25,6 +25,9 @@ load(
 )
 load(
     "//internal/native_image:common.bzl",
+    "compiler_classpath",
+    "compiler_environment",
+    "compiler_inputs",
     _BAZEL_CPP_TOOLCHAIN_TYPE = "BAZEL_CPP_TOOLCHAIN_TYPE",
     _BAZEL_CURRENT_CPP_TOOLCHAIN = "BAZEL_CURRENT_CPP_TOOLCHAIN",
     _DEBUG_CONDITION = "DEBUG_CONDITION",
@@ -101,9 +104,10 @@ def _graal_binary_implementation(ctx, output_directory = False):
         for p in parent_infos
     ] + [local_cp])
 
+    compiler_cp = compiler_classpath(ctx, classpath_depset)
     direct_inputs = ctx.files.additional_inputs[:]
     modulepath = depset(transitive = [p.modulepath for p in parent_infos] + [depset(ctx.files.modulepath)])
-    transitive_inputs = [classpath_depset, modulepath]
+    transitive_inputs = [compiler_cp, modulepath]
 
     # Parent `.nil` archives flow into the action inputs via their `transitive_layer_files`
     # depset (which includes the parent plus its own ancestors).
@@ -118,7 +122,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     graal = graal_attr or gvm_toolchain.native_image_bin.files_to_run
 
     # add toolchain files to transitive inputs
-    transitive_inputs.append(gvm_toolchain.gvm_files[DefaultInfo].files)
+    transitive_inputs.append(compiler_inputs(ctx, gvm_toolchain))
 
     if not graal:
         # cannot resolve via either toolchains or attributes.
@@ -144,7 +148,12 @@ def _graal_binary_implementation(ctx, output_directory = False):
         is_windows = is_windows,
     )
 
-    # shared libraries on macos are produced with an extension of `dylib`.
+    if ctx.attr.main_module and (ctx.attr.static_library or ctx.attr.shared_library):
+        fail("main_module selects an executable entry point. Remove it for library builds.")
+    if ctx.attr.libc in ("glibc", "musl") and not is_linux:
+        fail("glibc and musl require a Linux target. Select libc by target platform.")
+    if ctx.attr.isolated_build and ctx.attr.relocate_polyglot_cache:
+        fail("isolated_build already relocates the polyglot cache. Choose one cache location.")
     bin_postfix = None
     cosmo = ctx.attr.libc == "cosmo"
     if cosmo != bool(ctx.files.cosmo_tools):
@@ -179,7 +188,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     binary = _prepare_native_image_rule_context(
         ctx,
         args,
-        classpath_depset,
+        compiler_cp,
         direct_inputs,
         native_toolchain.c_compiler_path,
         gvm_toolchain,
@@ -334,15 +343,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     if ctx.files.data:
         direct_inputs.extend(ctx.files.data)
 
-    env = native_toolchain.env
-
-    # The native image will use the same native encoding (as determined by "sun.jnu.encoding")
-    # as the build environment, so we need to force a UTF-8 locale. On other platforms, the
-    # encoding is always UTF-8 (on macOS since JEP 400) or determined by the active code page
-    # on Windows.
-    # TODO: Match on the exec platform instead once Graal supports cross-compilation.
-    if is_linux:
-        env["LC_CTYPE"] = "C.UTF-8"
+    env = compiler_environment(ctx, native_toolchain.env, is_linux, binary)
 
     # assemble final inputs
     inputs = depset(
@@ -350,6 +351,24 @@ def _graal_binary_implementation(ctx, output_directory = False):
         transitive = transitive_inputs,
     )
     outputs = [binary] + declared_headers
+    reports = {}
+    if ctx.attr.stamp:
+        reports["build_status"] = depset([ctx.info_file])
+    if ctx.attr.build_output_json or ctx.attr.build_report:
+        stats = ctx.actions.declare_file(ctx.label.name + ".build.json")
+        _experimental_args(args, ["-H:BuildOutputJSONFile=" + stats.path], gvm_toolchain = gvm_toolchain)
+        reports["build_output_json"] = depset([stats])
+        outputs.append(stats)
+        if ctx.attr.build_report:
+            report = ctx.actions.declare_file(ctx.label.name + ".report.html")
+            ctx.actions.run(
+                executable = ctx.executable._report_tool,
+                inputs = [ctx.file._report_template, stats],
+                outputs = [report],
+                arguments = [ctx.file._report_template.path, stats.path, report.path],
+                mnemonic = "NativeImageReport",
+            )
+            reports["build_report"] = depset([report])
     if intermediate_dir != None:
         outputs.append(intermediate_dir)
     if language_resources_dir != None:
@@ -372,7 +391,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     }
 
     graal_actions = _wrap_actions_for_graal(ctx.actions)
-    if (native_toolchain.sysroot or cosmo or ctx.attr.llvm_backend) and not is_windows:
+    if (ctx.attr.isolated_build or native_toolchain.sysroot or cosmo or ctx.attr.llvm_backend) and not is_windows:
         # A hermetic C toolchain carries its libc and headers in a sysroot, which its own compile and link
         # actions pass as a flag. native-image calls the compiler itself, with none of those flags, from its
         # own temporary directory: the launcher passes the sysroot, made absolute where the action starts.
@@ -429,11 +448,15 @@ def _graal_binary_implementation(ctx, output_directory = False):
     # them on disk and `bazel run` resolves the RPATH-relative paths at startup.
     runtime_libs = parent_staged_libs + cc_dyn_staged
 
+    runtime_files = ctx.runfiles(files = ctx.files.runtime_data + runtime_libs).merge_all(
+        [dep[DefaultInfo].default_runfiles for dep in ctx.attr.runtime_data],
+    )
     if output_directory:
         groups = {"intermediate_dir": depset([intermediate_dir])} if intermediate_dir else {}
+        groups.update(reports)
         groups["runtime_libraries"] = depset(runtime_libs)
         return [
-            DefaultInfo(files = depset([binary]), runfiles = ctx.runfiles(files = [binary] + runtime_libs)),
+            DefaultInfo(files = depset([binary]), runfiles = ctx.runfiles(files = [binary]).merge(runtime_files)),
             OutputGroupInfo(**groups),
         ]
 
@@ -462,10 +485,11 @@ def _graal_binary_implementation(ctx, output_directory = False):
         runfiles = ctx.runfiles(
             collect_data = True,
             collect_default = True,
-            files = runtime_libs + ([debug_info] if debug_info != None else []),
-        ),
+            files = [debug_info] if debug_info != None else [],
+        ).merge(runtime_files),
     )]
     output_groups = {"image": depset([binary])}
+    output_groups.update(reports)
     if declared_headers:
         output_groups["headers"] = depset(declared_headers)
     if intermediate_dir != None:
