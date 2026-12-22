@@ -33,7 +33,7 @@ workflows:
     '.github/workflows/module.build.yml':
         - 'actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57'
         - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'bazel-contrib/setup-bazel@f3f50ea6791b9b0f4c4eeabba4507422426462f5'
+        - 'bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab'
         - 'codecov/codecov-action@7f8b4b4bde536c465e797be725718b88c5d95e0e'
         - 'ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756'
         - 'step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c'
@@ -100,9 +100,9 @@ dependencies:
         commit: 'sha1-4f64ddab9d742a4806eeb588d238e4c311a8397d'
         owner_id: 71494179
         repo_id: 511865960
-    'bazel-contrib/setup-bazel@f3f50ea6791b9b0f4c4eeabba4507422426462f5':
-        ref: '0.9.1'
-        commit: 'sha1-f3f50ea6791b9b0f4c4eeabba4507422426462f5'
+    'bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab':
+        ref: '0.19.2'
+        commit: 'sha1-f34d6a05eae3c24acab7fa54587492daeaeffdab'
         owner_id: 91752542
         repo_id: 585352364
     'codecov/codecov-action@7f8b4b4bde536c465e797be725718b88c5d95e0e':
