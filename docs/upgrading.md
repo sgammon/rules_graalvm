@@ -1,4 +1,24 @@
-# Upgrading from rules_graalvm 0.12.0
+# Upgrading rules_graalvm
+
+## Bazel 8 and rules_graalvm 0.11.x
+
+If Bazel stops in `_native_image` with “Pass an executable or tools argument”
+at `ctx.resolve_tools`, the failure happens during analysis, before GraalVM runs.
+
+1. In `MODULE.bazel`, change the dependency to
+   `bazel_dep(name = "rules_graalvm", version = "0.12.0")`. This is the first
+   [Bazel Central Registry release](https://registry.bazel.build/modules/rules_graalvm/0.12.0)
+   with the fix. The `0.11.2` tag was never published to the registry.
+2. Remove `--noincompatible_disallow_ctx_resolve_tools` from your command,
+   project and CI settings. Keep your existing GraalVM version and targets.
+3. Run `bazel mod graph` and check the selected `rules_graalvm` version.
+   If Bazel still loads old code, check `local_path_override`, `git_override`
+   and command-line overrides. Rebuild the target with your usual flags.
+
+For Java toolchain errors after upgrading, see the
+[verified version combinations](modern-bazel.md#version-support-matrix).
+
+## Upgrading from rules_graalvm 0.12.0
 
 Start by updating only the rules dependency. Keep your GraalVM release,
 Java version, toolchain registration and build flags fixed. Commit the

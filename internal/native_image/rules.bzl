@@ -219,16 +219,17 @@ def _graal_binary_implementation(ctx, output_directory = False):
             "-H:TempDirectory=%s" % intermediate_dir.path,
         ], gvm_toolchain = gvm_toolchain)
 
-        # Route the GraalVM polyglot internal-resource cache into the (writable, declared)
-        # intermediate dir. The optimizing Truffle runtime makes the builder install the
-        # `truffleattach` resource into this cache; its default `$HOME/.cache` (or `/tmp`) is
-        # not writable on RBE executors, which aborts the build. The value is taken as-is and
-        # `toAbsolutePath()`-resolved by the builder JVM against its CWD (the exec root), so a
-        # path relative to the exec root lands inside the declared TreeArtifact. `-J-D` ⇒
-        # builder JVM only. See the `relocate_polyglot_cache` attribute doc. No-op when the
-        # attribute is False; gated here so it only applies when `intermediate_dir` exists.
-        if ctx.attr.relocate_polyglot_cache:
-            args.add("-J-Dpolyglot.engine.userResourceCache=%s/polyglot-resources" % intermediate_dir.path)
+    # The builder can install Truffle resources even when the application
+    # doesn't retain intermediate files. Don't force a second default output
+    # on consumers using $(location) or allow_single_file.
+    cache_dir = None
+    if ctx.attr.relocate_polyglot_cache:
+        if intermediate_dir:
+            cache_path = intermediate_dir.path + "/polyglot-resources"
+        else:
+            cache_dir = ctx.actions.declare_directory(ctx.label.name + ".polyglot-resources")
+            cache_path = cache_dir.path
+        args.add("-J-Dpolyglot.engine.userResourceCache=" + cache_path)
 
     # Optional TreeArtifact output capturing the `resources/` tree that
     # native-image emits next to the binary when `-H:+CopyLanguageResources`
@@ -384,6 +385,8 @@ def _graal_binary_implementation(ctx, output_directory = False):
         transitive = transitive_inputs,
     )
     outputs = [binary] + declared_headers
+    if cache_dir:
+        outputs.append(cache_dir)
     reports = {}
     if ctx.attr.stamp:
         reports["build_status"] = depset([ctx.info_file])
