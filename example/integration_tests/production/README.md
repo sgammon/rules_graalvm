@@ -21,6 +21,13 @@ To reproduce the [README timings](../../../README.md#build-performance), run
 disk cache reuse and `data edit` with `runtime` for the same config change.
 Each time covers one Bazel build, excluding the subsequent binary checks.
 
+For the [SDK comparison](../../../README.md#smaller-compiler-inputs), run
+`python3 cache_test.py --jobs=1` and then
+`python3 cache_test.py --jobs=1 --extra_execution_platforms=//:shared_sdk_host`.
+Compare the `//:plain` lines. The second command needs a Linux symlink sandbox
+or a [provisioned worker](../../../docs/production.md#share-an-immutable-sdk).
+The log counts the SDK separately from application jars, C tools and layers.
+
 See the [production guide](../../../docs/production.md) for remote execution,
 binary comparisons and cache configuration.
 

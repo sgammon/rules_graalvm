@@ -79,21 +79,36 @@ for examples and compatibility checks.
 
 **A runtime config edit took 0.52 seconds and skipped native compilation.**
 Use `runtime_data` for files the running program reads from runfiles. Keep files
-that affect compilation in `data` or `additional_inputs`. Both `runtime_data`
-and `compact_sdk` are available in this checkout and pending release.
+that affect compilation in `data` or `additional_inputs`. These improvements
+are available in this checkout and pending release.
 
 | Workload | Baseline | With optimization | Savings |
 | --- | ---: | ---: | ---: |
 | Edit a config file | 26.10 s with `data` | **0.52 s** with `runtime_data` | **98%** less time |
 | Build with a fresh Bazel output directory | 125.3 s with an empty disk cache | **14.6 s** with a warm disk cache | **88%** less time |
-| SDK inputs per Native Image action | 787 MB · 743 files | **727 MB** · 711 files with `compact_sdk = True` | **60 MB** · 32 files |
 
-These measurements come from one run of the [Java example](./example/integration_tests/production/BUILD.bazel)
-on a shared Linux x86-64 host with Banda and GraalVM CE 25. The repository cache
-already held the SDK. Bazel restored both executables and the base layer from
-the warm disk cache. Compact mode omits source archives, manuals and repository
-metadata from compiler inputs. Debug builds keep the full SDK. The SDK download
-size stays the same.
+### Smaller compiler inputs
+
+On supported Linux JDK 25 toolchains, existing targets automatically use fewer
+SDK files. The isolated compiler launcher also reuses GraalVM's Java. For a
+standalone image in our [Java example](./example/integration_tests/production/BUILD.bazel)
+these changes cut the total declared input size by **60%**.
+
+| Execution environment | SDK files | SDK bytes | All compiler inputs |
+| --- | ---: | ---: | ---: |
+| [Previous development build](https://github.com/sgammon/rules_graalvm/commit/c54464c3b8bff37e035258776bf3652ecd43c6a8) | 711 | 727 MB | 837 files · 967 MB |
+| Default, including ordinary remote workers | 368 | 391 MB | **376 files · 391 MB** |
+| [Workers with access to the pinned SDK](./docs/production.md#share-an-immutable-sdk) | 1 | 701 B | **9 files · 11 KB** |
+
+The last row requires an immutable SDK on the execution platform. The one file
+identifies the SDK and launches the compiler. Debug builds retain the full SDK.
+
+We measured the timings and file sizes on a shared Linux x86-64 host with
+Banda and GraalVM CE 25.5.5.0.3. The timed run used the previous development
+build with the SDK already in the repository cache. The warm disk cache
+restored both executables and the base layer. Input sizes come from Bazel
+execution logs and use decimal units. The SDK download size stays the same.
+Actual network transfers depend on cache contents.
 
 [Set up a shared cache and check ABI compatibility](./docs/production.md#share-the-right-results) ·
 [Compare layered and standalone Spring builds](./example/integration_tests/production#benchmark-a-spring-layer)
@@ -106,6 +121,7 @@ From a checkout with Bazelisk, Python 3, a C toolchain and zlib development head
 ```sh
 cd example/integration_tests/production
 BENCHMARK=1 python3 cache_test.py --jobs=1
+python3 cache_test.py --jobs=1 --extra_execution_platforms=//:shared_sdk_host
 ```
 
 The [test](./example/integration_tests/production/cache_test.py) times each Bazel
@@ -114,9 +130,8 @@ separate output directories for the first build and the cache replay. It also
 checks that changing Java code rebuilds both executables while reusing the
 base layer, and that a heap flag change rebuilds only the affected image.
 
-For the SDK comparison, run `../../../tools/banda cquery @graalvm//:files --output=files`
-and repeat with `@graalvm//:native_image_files`. The table counts the files in
-each group and sums their sizes in decimal MB.
+Compare the `//:plain` input counts printed by both commands. For a layered
+executable, the total also includes its parent layer.
 
 </details>
 

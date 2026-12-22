@@ -30,17 +30,70 @@ native_image(
     deps = [":app"],
     main_class = "example.Main",
     runtime_data = ["service.conf"],
-    compact_sdk = True,
     march = "compatibility",
     build_report = True,
 )
 ```
 
-`compact_sdk` omits SDK source archives, manuals and repository metadata.
-Debug mode and older custom SDKs fall back to the full SDK. The SDK download
-stays the same size. In the Linux CE 25 fixture, the SDK contribution fell
-from 787 MB to 727 MB. Actual transfers depend on content reuse and the
-other inputs, including the launcher JDK.
+## Compiler inputs
+
+On Linux, pinned JDK 25 distributions from the built-in catalog and Elide
+SDKs without overlays automatically use a smaller compiler file set. Both
+`native_image` and `native_image_layer` retain the module image, SVM builder
+jars, JNI headers, security policies and native libraries for glibc and musl.
+They omit JMODs, `ct.sym`, HotSpot's static JVM archives, tracing agents and
+documentation. Java compilation, tracing and packaging can still use the full
+installation. The SDK download stays the same size.
+
+Debug builds, explicit `native_image_tool` overrides, mutable local homes,
+custom archives, post-install actions and other platforms keep the full
+compiler inputs. If you tried the earlier development branch, remove
+`compact_sdk` from your targets. Published versions never required it.
+
+## Share an immutable SDK
+
+The default works with sandboxing and remote execution. Leave it in place
+unless **every worker on the execution platform** can access the exact
+repository-managed SDK outside the action input tree.
+
+For a Linux host using Bazel's symlink sandbox, add this to your platform
+package or add the constraint to an existing execution platform.
+
+```starlark
+platform(
+    name = "shared_sdk_host",
+    parents = ["@platforms//host"],
+    constraint_values = ["@rules_graalvm//graalvm/toolchain:shared_sdk"],
+)
+```
+
+Try the platform on one build with
+`bazel build --extra_execution_platforms=//platforms:shared_sdk_host //:service`
+if the package is `//platforms`. Keep the existing GraalVM toolchain registration.
+The constraint belongs on the **execution** platform. It does not select a
+remote worker pool by itself. Configure the pool through your executor's
+platform properties.
+
+The repository generates one executable stamp from the pinned archive SHA-256,
+platform, extraction prefix and launcher recipe. The action key includes that
+file. In a local symlink sandbox the launcher resolves its real path inside the
+SDK. On workers that materialize ordinary files, provision the SDK as follows.
+
+1. Verify the archive against the pinned SHA-256 and extract the same SDK home
+   as the repository rule under `/opt/rules_graalvm/<archive-sha256>/`.
+2. Copy the matching `@graalvm//:sdk-launcher` into that directory as
+   `sdk-launcher`. Mount the whole tree read-only. Include `/bin/sh`, `dirname`,
+   `readlink -f` and `cmp` on the worker.
+3. Advertise `shared_sdk` only on platforms backed by those workers. Refresh
+   the SDK and launcher together when updating the rules or distribution.
+
+A missing or mismatched worker marker stops compilation. The marker identifies
+the provisioned tree. Bazel cannot detect edits inside it, so never modify a
+shared installation in place. Remove the constraint to return to declared
+files. A shared action cache alone does not provide an SDK.
+
+[Reproduce the measurements](../example/integration_tests/production/README.md)
+and compare the [input counts](../README.md#smaller-compiler-inputs).
 
 ## Share the right results
 
@@ -76,8 +129,9 @@ A platform name alone cannot distinguish all host CPU features.
 
 On Linux, `isolated_build = True` gives the compiler a private scratch directory
 under the output parent, including a temporary home and polyglot cache.
-The launcher cleans it up after compilation. It brings a Java runtime into the
-action. Leave it off if your builder already supplies writable private paths.
+The launcher cleans it up after compilation. It uses the SDK’s Java on optimized
+toolchains and a separate Java runtime on the fallback path. Leave it off if
+your builder already supplies writable private paths.
 Use `emit_intermediate_dir` when you want to retain compiler intermediates.
 
 ## Measure before adding layers

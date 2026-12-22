@@ -182,7 +182,7 @@ jobs:
         shell: bash
         run: |
           ./integration_test.sh
-          python3 cache_test.py --jobs=1
+          python3 cache_test.py --jobs=1 --extra_execution_platforms=//:shared_sdk_host
       - name: "Testsuite"
         continue-on-error: ${{ inputs.labs }}
         if: inputs.coverage

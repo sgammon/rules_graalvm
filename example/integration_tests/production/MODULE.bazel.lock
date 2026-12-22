@@ -269,7 +269,7 @@
     },
     "@@rules_graalvm+//:extensions.bzl%graalvm": {
       "general": {
-        "bzlTransitiveDigest": "KHWPch1XcaudKnV6T3sERGPWQAaoVnRzQOaohpqtwpQ=",
+        "bzlTransitiveDigest": "CJ7c8Bu6gmEDYxrAUJRJ073WVbu7N1m8LX5VePiBhuk=",
         "usagesDigest": "f/NF422nzsE4JILT71AmTZGolYsHmg2AHBNX8HUgmew=",
         "recordedInputs": [
           "REPO_MAPPING:bazel_features+,bazel_features_globals bazel_features++version_extension+bazel_features_globals",

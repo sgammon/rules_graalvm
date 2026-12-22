@@ -8,7 +8,8 @@ GraalVMToolchainInfo = provider(
     fields = {
         "native_image_bin": "The `native-image` tool for this platform (executable; exec-configured).",
         "native_image_files": "Optional reduced SDK for Native Image actions.",
-        "java_bin": "Java launcher for the tracing agent.",
+        "sdk_stamp": "Execution-platform-selected SDK launcher, or an empty filegroup.",
+        "java_bin": "Java launcher for the tracing agent and Native Image helpers.",
         "gvm_files": "Filegroup of the full SDK installation (exec-configured). Back-compat; prefer `home`.",
         "home": "Target whose files are the SDK root for this platform (a runnable GraalVM home).",
         "jdk_runtime": "The `java_runtime` target for this platform (carries `JavaRuntimeInfo`).",
@@ -35,6 +36,7 @@ def _gvm_toolchain_impl(ctx):
         graalvm = GraalVMToolchainInfo(
             native_image_bin = ctx.attr.native_image_bin,
             native_image_files = ctx.attr.native_image_files,
+            sdk_stamp = ctx.attr.sdk_stamp,
             java_bin = ctx.attr.java_bin,
             gvm_files = ctx.attr.gvm_files,
             home = ctx.attr.home,
@@ -84,6 +86,7 @@ polyglot code.
 """,
         ),
         "native_image_files": attr.label(cfg = "exec", allow_files = True),
+        "sdk_stamp": attr.label(cfg = "exec"),
         "java_bin": attr.label(cfg = "exec", executable = True, allow_files = True),
         "gvm_files": attr.label(
             mandatory = True,
