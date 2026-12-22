@@ -132,10 +132,15 @@ def _toolchain_config_impl(ctx):
     # (platform_key, sdk_repo_name) per selected platform. The host platform reuses the primary
     # `@<sdk_repo>//` SDK repo (which users also address directly, e.g. `@graalvm//:native-image`)
     # rather than a duplicate `@<sdk_repo>_<host>//`, so the host SDK is downloaded only once.
+    # With `platform_repositories`, the host platform also uses its `@<sdk_repo>_<platform>//` repo, so a label
+    # and the action input paths under it name the same repository on every host: a Linux client and a macOS
+    # client building for Linux then share remote cache entries.
     toolchains = []
     for pk in selected:
-        repo_name = sdk_repo if pk == host_pk else "%s_%s" % (sdk_repo, pk.replace("-", "_"))
+        per_platform = ctx.attr.platform_repositories or pk != host_pk
+        repo_name = "%s_%s" % (sdk_repo, pk.replace("-", "_")) if per_platform else sdk_repo
         toolchains.append((pk, repo_name))
+    host_repo = "%s_%s" % (sdk_repo, host_pk.replace("-", "_")) if ctx.attr.platform_repositories else sdk_repo
 
     host_entry = "gvm_%s" % host_pk.replace("-", "_")
     host_jdk_entry = "jdk_%s" % host_pk.replace("-", "_")
@@ -245,7 +250,7 @@ alias(
             java_content += """
 default_java_toolchain(
     name = "java_compiler",
-    configuration = dict(DEFAULT_TOOLCHAIN_CONFIGURATION, java_runtime = "@{sdk_repo}//:jdk"),
+    configuration = dict(DEFAULT_TOOLCHAIN_CONFIGURATION, java_runtime = "@{host_repo}//:jdk"),
     source_version = "{version}",
     target_version = "{version}",
     exec_compatible_with = [{constraints}],
@@ -257,7 +262,7 @@ alias(
     visibility = ["//visibility:public"],
 )
 """.format(
-                sdk_repo = sdk_repo,
+                host_repo = host_repo,
                 version = java_version,
                 constraints = ", ".join(['"%s"' % c for c in _PLATFORM_CONSTRAINTS[host_pk]]),
             )
@@ -1308,6 +1313,7 @@ _toolchain_config = repository_rule(
         "toolchain_prefix": attr.string(mandatory = False),
         "java_version": attr.string(mandatory = False),
         "target_compatible_with": attr.string_list(mandatory = False),
+        "platform_repositories": attr.bool(default = False),
     },
 )
 
@@ -1358,6 +1364,7 @@ def graalvm_repository(
         register_all = None,
         toolchain_repo_name = None,
         platforms = None,
+        platform_repositories = False,
         **kwargs):
     """Declare a GraalVM distribution repository, and optionally a Java toolchain to match.
 
@@ -1393,6 +1400,9 @@ def graalvm_repository(
         register_all: Deprecated alias for `platforms` retained for the legacy WORKSPACE entry point.
           `True` is equivalent to `platforms = []` (all platforms); `False` to `platforms = ["host"]`.
           Cannot be combined with `platforms`.
+        platform_repositories: Use `<name>_<platform>` for every selected platform, the host's included, instead
+          of `<name>` for the host. Labels and action input paths then do not depend on the host, so clients on
+          different operating systems share remote cache entries.
         toolchain_repo_name: Explicit name to give to the toolchain config repo; if `None` (default), a sensible
           name is used in the format `<name>_toolchains`.
         **kwargs: Passed to the underlying bindist repository rule.
@@ -1467,6 +1477,7 @@ def graalvm_repository(
         toolchain_prefix = toolchain_prefix,
         java_version = java_version,
         target_compatible_with = target_compatible_with,
+        platform_repositories = platform_repositories,
     )
 
     _graalvm_bindist_repository(

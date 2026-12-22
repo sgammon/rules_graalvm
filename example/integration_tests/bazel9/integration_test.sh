@@ -31,6 +31,8 @@ require "main-native_cc_deps/"
 require "external/rules_graalvm++graalvm"
 require "--native-compiler-path="
 require "-J-Duser.home=sample/Main.java"
+# The archive-only cc_library has implicit include roots but no C query headers.
+reject "RULES_GRAALVM_INCLUDES"
 reject "GRAALVM_HOME"
 reject "ConfigurationFileDirectories=/"
 reject "ConfigurationFileDirectories=../"
