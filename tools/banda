@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # Pin the native Bazel client and server together. Keep Bazelisk for upstream tests.
 set -euo pipefail
-version=9.3.3
-preview=trufflestar.4
+version=9.4.0
+preview=trufflestar.8
 launcher=$(command -v bazelisk || command -v bazel) || { echo "Install Bazelisk to run Banda." >&2; exit 1; }
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64)
     platform=linux-x86_64
-    sha=58fefe25a874cbe651d789e3f835f5a0eb5c6f7bd500730079eb6f524340ef5d
+    sha=147454cf37dd7148ae7d2b783108d9cf88afcdc7c4d8019f83d16a6e01225b65
     if ldd --version 2>&1 | grep -qi musl || [[ -e /lib/ld-musl-x86_64.so.1 && ! -e /lib64/ld-linux-x86-64.so.2 ]]; then
       platform=linux-x86_64-musl
-      sha=057982273f342d06caa47562b415b37a259f98d3fa1c66a4d31c38cc6b6565f9
+      sha=46b5c030697d7b3d7a35b4cd6e45119014aa700c341c6ce22e8aec26534a5c02
     fi ;;
   Linux-aarch64)
     platform=linux-arm64
-    sha=3160e45a9b279e931e080613079d1de2f23f6606acdc59434ee865561e418a87 ;;
+    sha=a8825f5b2ff1b259a0814f2731fb968cdb12ed761e2977e2ce99a8ab991254a5 ;;
   Darwin-arm64)
     platform=darwin-arm64
-    sha=23a85e8c90370f98e914b3e51d27045ebbae9c4e67dd4c58ab8bcb21a98a0a6b ;;
+    sha=ad4ab8e0ae4a547fb371cac82a8a7fb089685cf3c79ca990b6436dc7658470cf ;;
   *) exec "$launcher" "$@" ;;
 esac
 
