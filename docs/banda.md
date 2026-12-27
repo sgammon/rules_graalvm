@@ -10,9 +10,10 @@ make unit-tests COVERAGE=no
 ./tools/banda build //example/native
 ```
 
-The launcher selects Banda Preview 4 (`9.3.3-trufflestar.4`). Bazelisk downloads
-the release from GitHub, checks the platform-specific SHA-256 and caches it
-separately from stock Bazel. Set `BANDA_CACHE` to change the cache directory.
+The launcher selects [Banda Preview 8](https://github.com/elide-dev/banda/releases/tag/v9.4.0-trufflestar.8)
+(`9.4.0-trufflestar.8`). Bazelisk downloads the release from GitHub, checks
+the platform-specific SHA-256 and caches it separately from stock Bazel.
+Set `BANDA_CACHE` to change the cache directory.
 No separate installer or GitHub login is required.
 
 The preview provides binaries for Apple Silicon, Linux arm64 and Linux x86-64
