@@ -64,6 +64,25 @@ def _legacy_signature_impl(env, target):
     t.action_named("NativeImage").contains_at_least_args(["--no-fallback", "-Dlegacy.option=ok"])
     env.expect.that_int(len(target[DefaultInfo].files.to_list())).equals(1)
 
+def _test_build_memory(name):
+    java_library(name = name + "_java", srcs = ["Main.java"])
+    native_image(
+        name = name + "_native",
+        deps = [":" + name + "_java"],
+        main_class = "Main",
+        build_memory = "standard",
+        exec_properties = {"EstimatedCPU": "8"},
+        extra_args = ["--parallelism=8"],
+        tags = _HELPER_TAGS,
+    )
+    analysis_test(name = name, impl = _build_memory_impl, target = name + "_native", attr_values = _ANALYSIS_TEST_ATTRS)
+
+def _build_memory_impl(env, target):
+    props = target[TestingAspectInfo].attrs.exec_properties
+    env.expect.that_str(props["EstimatedCPU"]).equals("8")
+    env.expect.that_str(props["EstimatedMemory"]).equals("32GB")
+    env.expect.that_target(target).action_named("NativeImage").contains_at_least_args(["-J-Xmx20g", "--parallelism=8"])
+
 def _test_shared_library_compatibility(name):
     java_library(name = name + "_java", srcs = ["Main.java"])
     native_image(name = name + "_legacy", deps = [":" + name + "_java"], shared_library = True, allow_fallback = True, tags = _HELPER_TAGS)
@@ -587,6 +606,7 @@ def rules_graalvm_nativeimage_testsuite(name):
         name = name,
         tests = [
             _test_gvm_modern_nativeimage,
+            _test_build_memory,
             _test_shared_library_compatibility,
             _test_shared_exports,
             _test_configuration_lists,
