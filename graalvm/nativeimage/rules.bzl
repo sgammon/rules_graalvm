@@ -84,6 +84,13 @@ def _validate_layers(layers, target_name):
         )
 
 # Exports.
+# (scheduler request in GiB, builder heap in GiB). Leave room for native compiler and linker allocations.
+_BUILD_MEMORY = {
+    "small": (16, 10),
+    "standard": (32, 20),
+    "heavy": (48, 30),
+}
+
 def native_image(
         name,
         deps,
@@ -149,6 +156,7 @@ def native_image(
         graalvm_sdk = None,
         extra_outputs = [],
         workspace_tmp = False,
+        build_memory = None,
         **kwargs):
     """Generates and compiles a GraalVM native image from a Java library target.
 
@@ -221,6 +229,11 @@ def native_image(
         proxy_configurations: Additional proxy configuration files or filegroups.
         resource_configurations: Additional resource configuration files or filegroups.
         march: Native Image CPU target. Cosmo defaults to compatibility.
+        build_memory: Optional builder memory profile. Small, standard and heavy profiles
+            request 16, 32 and 48 GiB via EstimatedMemory and pass 10, 20 and 30 GiB
+            respectively to the builder JVM. Use lowercase names. The execution service
+            must honor the request. Leave unset for custom or configurable sizing.
+            This leaves the generated application's runtime heap unchanged.
         inherit_javac_module_flags: Forward --add-exports, --add-reads and --add-modules from direct Java dependencies.
         isolated_build: Give the Linux builder a temporary home, JVM temp directory and polyglot cache.
         build_time_deps: Direct Java implementation jars for hosted features, including neverlink dependencies.
@@ -239,6 +252,21 @@ def native_image(
         workspace_tmp: Keep Native Image's scratch files beside the outputs instead of the executor's `/tmp`.
         **kwargs: Extra keyword arguments are passed to the underlying `native_image` rule.
     """
+
+    if build_memory != None:
+        if type(build_memory) != "string" or build_memory not in _BUILD_MEMORY:
+            fail("build_memory must be small, standard or heavy")
+        request, heap = _BUILD_MEMORY[build_memory]
+        props = kwargs.get("exec_properties", {})
+        if type(props) != "dict" or type(extra_args) not in ("list", "tuple") or type(builder_jvm_flags) not in ("list", "tuple"):
+            fail("build_memory requires static exec_properties, extra_args and builder_jvm_flags")
+        if any([key.lower().split(".")[-1] == "estimatedmemory" for key in props]):
+            fail("choose either build_memory or an explicit EstimatedMemory request")
+        for arg in list(extra_args) + ["-J" + flag for flag in builder_jvm_flags]:
+            if arg.startswith(("-J-Xmx", "-J-XX:MaxHeapSize=", "-J-XX:MaxRAM", "-J-XX:MaximumHeapSizePercent=")):
+                fail("choose either build_memory or an explicit JVM heap setting")
+        kwargs["exec_properties"] = dict(props, EstimatedMemory = "%dGB" % request)
+        builder_jvm_flags = list(builder_jvm_flags) + ["-Xmx%dg" % heap]
 
     as_test = kwargs.pop("_as_test", False)
     if as_test and (static_library or shared_library or output_directory):
