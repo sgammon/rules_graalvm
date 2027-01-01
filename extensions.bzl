@@ -11,14 +11,18 @@ load(
 def _gvm_impl(mctx):
     """Implementation of the GraalVM module extension."""
 
-    all_tags = []
+    # A standalone build can also be consumed as a module. Only the root
+    # may choose SDK bytes, setup actions and components for a named SDK.
+    all_tags = [tag for mod in mctx.modules if mod.is_root for tag in mod.tags.graalvm]
+    root_names = {tag.name: True for tag in all_tags}
     all_components = []
     for mod in mctx.modules:
         # gather gvm toolchain info
         for gvm in mod.tags.graalvm:
             if not mod.is_root:
-                fail("graalvm tag is only allowed in the root module, use component tag instead")
-            all_tags.append(gvm)
+                if gvm.name not in root_names:
+                    fail("module %s declares GraalVM SDK '%s'; declare the same name in the root module or use a component tag instead" % (mod.name, gvm.name))
+                continue
             if len(gvm.components) > 0:
                 all_components += [i for i in gvm.components if not i in all_components]
 

@@ -1,0 +1,12 @@
+module(name = "child")
+
+bazel_dep(name = "rules_graalvm")
+
+gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
+gvm.graalvm(
+    name = "sdk",
+    distribution = "ce",
+    java_version = "21",
+    version = "ignored",
+)
+use_repo(gvm, "sdk_toolchains")
