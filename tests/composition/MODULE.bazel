@@ -1,0 +1,23 @@
+module(name = "composition")
+
+bazel_dep(name = "child")
+local_path_override(
+    module_name = "child",
+    path = "child",
+)
+
+bazel_dep(name = "rules_graalvm")
+local_path_override(
+    module_name = "rules_graalvm",
+    path = "../..",
+)
+
+gvm = use_extension("@rules_graalvm//:extensions.bzl", "graalvm")
+gvm.graalvm(
+    name = "sdk",
+    distribution = "ce",
+    java_version = "21",
+    platforms = ["linux-x64"],
+    version = "21.0.2",
+)
+use_repo(gvm, "sdk_toolchains")

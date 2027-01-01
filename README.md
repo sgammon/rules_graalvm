@@ -366,3 +366,11 @@ Built on top of @andyscott's fantastic work with [rules_graal](https://github.co
 
 [1]: https://bazel.build/extending/toolchains
 [2]: ./docs/hermeticity.md
+
+### Composing standalone Bazel modules
+
+When a dependency declares a `graalvm.graalvm` SDK, the root module must
+declare the same SDK name. The root declaration supplies the complete SDK
+configuration, including platforms, downloads, setup actions and components.
+Dependency SDK settings are ignored. Explicit `component` tags still
+contribute to the shared SDKs. Include all platforms imported by consumers.
