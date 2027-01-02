@@ -580,7 +580,7 @@ def _configure_common_build_options(
             if expanded_arg or not arg:
                 caller_args.add(expanded_arg)
 
-    for arg in ctx.attr.extra_args:
+    for arg in ctx.attr.extra_args + getattr(ctx.attr, "layer_args", []):
         expanded_arg = ctx.expand_make_variables(
             "extra_args",
             ctx.expand_location(arg, location_targets),

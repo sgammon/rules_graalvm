@@ -383,6 +383,10 @@ _NATIVE_IMAGE_LAYER_ATTRS = {
     if k not in _LAYER_EXCLUDED_ATTRS
 }
 
+_NATIVE_IMAGE_LAYER_ATTRS["layer_args"] = attr.string_list(
+    doc = "Additional native-image arguments used only when building this layer.",
+)
+
 _NATIVE_IMAGE_LAYER_ATTRS["directives"] = attr.string_list(
     doc = "Content filters emitted after `--layer-create=<path>,...`. Each entry must start with `package=`, `module=`, or `path=`.",
     mandatory = False,
