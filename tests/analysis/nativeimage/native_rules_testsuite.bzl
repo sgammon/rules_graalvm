@@ -340,6 +340,8 @@ def _test_layer_chain(name):
         name = "%s_base" % name,
         deps = [":%s_java" % name],
         initialize_at_build_time = ["com.example.Base"],
+        extra_args = ["-Dinherited=base"],
+        layer_args = ["-Donly=base"],
         tags = _HELPER_TAGS,
     )
     native_image_layer(
@@ -347,6 +349,7 @@ def _test_layer_chain(name):
         deps = [":%s_java" % name],
         layers = [":%s_base" % name],
         initialize_at_build_time = ["com.example.Mid"],
+        layer_args = ["-Donly=mid"],
         tags = _HELPER_TAGS,
     )
     analysis_test(
@@ -360,6 +363,40 @@ def _test_layer_chain_impl(env, target):
     env.expect.that_target(target).default_outputs().contains(
         "tests/analysis/nativeimage/test_layer_chain_mid.nil",
     )
+    action = env.expect.that_target(target).action_named("NativeImageLayer")
+    action.contains_at_least_args(["-Dinherited=base", "-Donly=mid"])
+    action.argv().not_contains("-Donly=base")
+
+def _test_layer_leaf(name):
+    java_library(name = name + "_java", srcs = ["Main.java"])
+    native_image_layer(name = name + "_base", deps = [":" + name + "_java"], tags = _HELPER_TAGS)
+    native_image_layer(
+        name = name + "_mid",
+        layers = [":" + name + "_base"],
+        deps = [],
+        extra_args = ["-Dinherited=mid"],
+        layer_args = ["-Donly=mid"],
+        tags = _HELPER_TAGS,
+    )
+    native_image(
+        name = name + "_app",
+        layers = [":" + name + "_mid"],
+        deps = [":" + name + "_java"],
+        main_class = "Main",
+        tags = _HELPER_TAGS,
+    )
+    analysis_test(name = name, impl = _layer_leaf_impl, target = name + "_app", attr_values = _ANALYSIS_TEST_ATTRS)
+
+def _layer_leaf_impl(env, target):
+    action = [a for a in target[TestingAspectInfo].actions if a.mnemonic == "NativeImage"][0]
+    inputs = [f.basename for f in action.inputs.to_list() if f.basename.endswith(".nil")]
+    env.expect.that_collection(inputs).contains_exactly(["test_layer_leaf_mid.nil"])
+    env.expect.that_collection(action.argv).contains("-Dinherited=mid")
+    env.expect.that_collection(action.argv).not_contains("-Donly=mid")
+    files = target[DefaultInfo].default_runfiles.files.to_list()
+    env.expect.that_collection([f.basename for f in files if f.basename.endswith(".nil")]).contains_exactly([])
+    runfiles = [f.basename.split(".")[0] for f in files]
+    env.expect.that_collection(runfiles).contains_at_least(["libtest_layer_leaf_base", "libtest_layer_leaf_mid"])
 
 # Test: `optimization_mode_levels`
 # ---
@@ -604,6 +641,7 @@ def rules_graalvm_nativeimage_testsuite(name):
             _test_native_image_layer_with_directives,
             _test_native_image_consumes_layer,
             _test_layer_chain,
+            _test_layer_leaf,
             _test_cc_toolchain_flags,
             _test_optimization_mode_none,
             _test_optimization_mode_size,

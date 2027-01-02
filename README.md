@@ -272,6 +272,12 @@ native_image(
 )
 ```
 
+For a three-stage build, point the middle layer at the base and each
+executable at the middle layer. Bazel passes only the immediate parent
+archive to each build and stages all ancestor libraries with the executable.
+Use `layer_args` for flags that apply only while creating a layer. Use
+`extra_args` for flags that child layers and executables should inherit.
+
 Match the producer's GraalVM, OS, architecture and jar contents. Supply module
 jars through `modulepath`. Set `parent` to inherit an earlier import's classpath
 and runtime libraries. For a self-contained intermediate bundle, supply all

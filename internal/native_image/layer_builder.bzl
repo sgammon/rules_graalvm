@@ -88,12 +88,20 @@ def _merge_propagated_args(parent_infos, gate_enabled):
         merged["extra_args"] = merged["extra_args"] + list(pa.extra_args)
     return struct(**merged)
 
-def _collect_layer_use_args(parent_infos, transitive_inputs):
-    """Select the immediate parent archive and retain its transitive inputs."""
+def collect_layer_use_args(parent_infos, direct_inputs):
+    """Select the immediate parent archive, which already embeds the ancestor libraries.
+
+    Args:
+        parent_infos: NativeImageLayerInfo providers for the direct parent.
+        direct_inputs: Mutable list of direct action inputs.
+
+    Returns:
+        LayerUse flags for the declared archives.
+    """
     out = []
     for parent in parent_infos:
         out.append("-H:LayerUse=%s" % parent.layer_file.path)
-        transitive_inputs.append(parent.transitive_layer_files)
+        direct_inputs.append(parent.layer_file)
     return out
 
 def _layer_create_arg(ctx, layer_tree):
@@ -120,7 +128,6 @@ def assemble_layer_build_options(
         path_list_separator,
         gvm_toolchain,
         parent_infos,
-        transitive_inputs,
         propagated):
     """Assemble all native-image args for a `native_image_layer` build.
 
@@ -136,7 +143,6 @@ def assemble_layer_build_options(
         path_list_separator: Platform path separator.
         gvm_toolchain: Resolved GraalVM toolchain.
         parent_infos: List of parent `NativeImageLayerInfo` (0 or 1 today).
-        transitive_inputs: Mutable list of transitive input depsets.
         propagated: Struct of parent-propagated list-attrs.
     """
 
@@ -153,7 +159,7 @@ def assemble_layer_build_options(
 
     # Emit `-H:LayerUse` for the parent first (resolved before create-time validation), then
     # `-H:LayerCreate` for this layer's own output.
-    layer_args.extend(_collect_layer_use_args(parent_infos, transitive_inputs))
+    layer_args.extend(collect_layer_use_args(parent_infos, direct_inputs))
     layer_args.append(_layer_create_arg(ctx, layer_tree))
     _experimental_args(args, layer_args, gvm_toolchain = gvm_toolchain)
 

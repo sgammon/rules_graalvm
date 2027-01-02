@@ -42,6 +42,7 @@ load(
 )
 load(
     "//internal/native_image:layer_builder.bzl",
+    _collect_layer_use_args = "collect_layer_use_args",
     _collect_parent_layer_infos = "collect_parent_layer_infos",
     _merge_propagated_args = "merge_propagated_args",
 )
@@ -110,11 +111,6 @@ def _graal_binary_implementation(ctx, output_directory = False):
     direct_inputs = ctx.files.additional_inputs[:]
     modulepath = depset(transitive = [p.modulepath for p in parent_infos] + [depset(ctx.files.modulepath)])
     transitive_inputs = [compiler_cp, modulepath]
-
-    # Parent `.nil` archives flow into the action inputs via their `transitive_layer_files`
-    # depset (which includes the parent plus its own ancestors).
-    for parent in parent_infos:
-        transitive_inputs.append(parent.transitive_layer_files)
 
     # resolve via toolchains, unless the target names its SDK
     if ctx.attr.graalvm_sdk:
@@ -333,7 +329,7 @@ def _graal_binary_implementation(ctx, output_directory = False):
     # layers or from user-supplied `cc_deps_dynamic`. `LayerUse` flags only fire for layers.
     needs_rpath = bool(parent_infos) or bool(cc_dyn_staged)
     if needs_rpath:
-        layer_args = ["-H:LayerUse=%s" % parent.layer_file.path for parent in parent_infos]
+        layer_args = _collect_layer_use_args(parent_infos, direct_inputs)
         nested = output_directory or (ctx.attr.shared_library and ctx.attr.emit_cc_info)
         relative_lib_dir = "../" + runtime_libs_dir if nested else runtime_libs_dir
         if is_macos:

@@ -102,6 +102,7 @@ def native_image_layer(
         isolated_build = False,
         build_time_deps = [],
         builder_jvm_flags = [],
+        layer_args = [],
         **kwargs):
     """Builds a GraalVM Native Image layer (`.nil`) for composition with `native_image`.
 
@@ -144,6 +145,8 @@ def native_image_layer(
         data: Data files available during compilation.
         extra_args: Extra `native-image` arguments, appended last. Parent-propagated extra_args
             are prepended; this rule's values come after for last-wins semantics.
+        layer_args: Arguments for this layer only. Expanded like extra_args and appended after
+            them. Child layers and executables do not inherit these arguments.
         allow_fallback: Whether to allow fallback to a partial image. Defaults to False.
         check_toolchains: Perform toolchain checks in native-image; True on Windows by default.
         native_image_tool: Specific `native-image` executable target.
@@ -190,6 +193,7 @@ def native_image_layer(
         isolated_build = isolated_build,
         build_time_deps = build_time_deps,
         builder_jvm_flags = builder_jvm_flags,
+        layer_args = layer_args,
         **kwargs
     )
 

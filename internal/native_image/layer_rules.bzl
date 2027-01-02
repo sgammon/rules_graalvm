@@ -141,7 +141,6 @@ def _graal_layer_implementation(ctx):
         path_list_separator,
         gvm_toolchain,
         parent_infos,
-        transitive_inputs,
         propagated,
     )
 

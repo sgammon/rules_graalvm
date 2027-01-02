@@ -25,11 +25,18 @@ stardoc(
     ],
 )
 
+bzl_library(
+    name = "web_image_rules",
+    srcs = ["//graalvm/webimage:rules.bzl"],
+    deps = ["@rules_java//java/common"],
+)
+
 stardoc(
     name = "defs",
     out = "defs.md",
     input = "//graalvm:defs.bzl",
     deps = [
+        ":web_image_rules",
         "//lib/nativeimage:layer_rules",
         "//lib/nativeimage:rules",
         "@bazel_skylib//lib:new_sets",
